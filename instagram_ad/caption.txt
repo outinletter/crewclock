@@ -1,0 +1,19 @@
+[CrewClock 인스타그램 캐러셀 게시물]
+
+■ 이미지 순서
+1. 01_hook.png
+2. 02_features.png
+3. 03_cta.png
+
+■ 본문
+한국 시간? 현지 시간? 픽업 몇 시였지?
+CrewClock은 출발지 현지 시각 기준으로 브리핑·픽업 알람을 맞춰주는 승무원 전용 앱입니다.
+
+✔ 브리핑·로스터·알람·설정 4개 탭
+✔ 로스터 이미지·PDF 인식
+✔ 위젯과 라이브 액티비티 지원
+
+앱스토어에서 'CrewClock'을 검색하세요.
+
+■ 해시태그
+#승무원 #조종사 #파일럿 #객실승무원 #레이오버 #크루 #시차 #알람앱 #cabincrew #pilot #crewlife #layover #flightattendant #avgeek #iOS앱

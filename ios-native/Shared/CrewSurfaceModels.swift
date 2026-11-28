@@ -5,6 +5,7 @@ struct CrewSurfaceAlarm: Codable, Identifiable {
   var at: Double
   var zone: String
   var flightDeparture: Double?
+  var totalSeconds: Int? = nil
   var date: Date { Date(timeIntervalSince1970: at) }
   var clockText: String { Self.format(date, zone: zone, pattern: "HH:mm") }
   var dayText: String { Self.format(date, zone: zone, pattern: "MM/dd EEE") }
@@ -52,6 +53,7 @@ struct CrewNextAlarmAttributes: ActivityAttributes {
     var departureTime: String?
     var arrivalTime: String?
     var flightDeparture: Date?
+    var totalSeconds: Int? = nil
   }
   var alarmID: String
 }

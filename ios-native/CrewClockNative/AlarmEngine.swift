@@ -437,7 +437,8 @@ final class SurfaceHub {
                   flightNumber: payload.flightNumber, departureDate: payload.departureDate,
                   departureAirport: payload.departureAirport, arrivalAirport: payload.arrivalAirport,
                   departureTime: payload.departureTime, arrivalTime: payload.arrivalTime,
-                  flightDeparture: alarm.flightDeparture.map(Date.init(timeIntervalSince1970:)))
+                  flightDeparture: alarm.flightDeparture.map(Date.init(timeIntervalSince1970:)),
+                  totalSeconds: alarm.totalSeconds)
         }
         for activity in Activity<CrewNextAlarmAttributes>.activities {
             if !enabled || !payload.allowed || next?.id != activity.attributes.alarmID {

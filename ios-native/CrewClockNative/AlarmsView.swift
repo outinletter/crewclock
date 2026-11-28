@@ -154,24 +154,17 @@ struct AlarmsView: View {
         }
     }
 
-    private func intervalTitle(_ r: IntervalReminder) -> String {
-        let every = "Every \(r.minutes / 60)h \(r.minutes % 60)m"
-        return ["Repeating reminder", "Repeating reminders", ""].contains(r.label) ? every : "\(r.label) · \(every)"
-    }
-
     private func saveIntervals(_ next: [IntervalReminder]) {
         Task { await store.run { try await store.saveIntervals(next) } }
     }
 
     private func intervalRow(_ r: IntervalReminder) -> some View {
         let next = store.intervalNext(r)
-        let headline = next.map { Fmt.stamp($0, zone: store.deviceZone) + " (L)" }
-            ?? (r.enabled ? "No upcoming alarm reserved" : "Paused")
         return HStack {
             Button { sheet = .interval(r) } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(headline).font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
-                    Text(intervalTitle(r)).font(.footnote).foregroundStyle(Color.ccMuted)
+                    Text(["Repeating reminder", "Repeating reminders", ""].contains(r.label) ? "Every \(r.minutes / 60)h \(r.minutes % 60)m" : r.label)
+                        .font(.headline).foregroundStyle(Color.ccBlue).lineLimit(1)
                     CountdownBar(next: next, minutes: r.minutes, enabled: r.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

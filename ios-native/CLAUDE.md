@@ -33,6 +33,6 @@ xcodebuild -project CrewClockNative.xcodeproj -scheme CrewClockNative \
 
 ## 현재 상태
 
-- App Store 마케팅 버전 1.0.6, TestFlight는 build40까지 올렸다(`../app-store/`).
+- 마케팅 버전 1.0.7(build 104), 기기 설치 완료. TestFlight는 build40까지 올렸다(`../app-store/`).
 - `CrewClockWatch/`는 아직 앱 타깃에 연결하지 않았다. 워치 앱은 이 Mac의 Xcode가 27.3 기기를 지원하지 않아 TestFlight로만 확인할 수 있다.
 - 다음 할 일: (작업을 시작할 때 여기에 한 줄로 적는다)

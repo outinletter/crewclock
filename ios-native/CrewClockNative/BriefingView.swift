@@ -11,6 +11,8 @@ struct BriefingView: View {
     @State private var renaming: PrepTask?
     @State private var renameText = ""
 
+    @State private var showSettings = false
+
     var body: some View {
         NavigationStack {
             Group {
@@ -29,7 +31,15 @@ struct BriefingView: View {
             .screenBackground()
             .navigationTitle("Briefing")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .toolbar { AddRosterToolbar() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+                }
+                AddRosterToolbar()
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView().presentationDragIndicator(.visible)
+            }
         }
     }
 

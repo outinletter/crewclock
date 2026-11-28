@@ -1,0 +1,395 @@
+import SwiftUI
+import WebKit
+
+// Experimental: sign in to the KE iFlight Crew Web Portal in an in-app web view
+// (Okta Verify approves the sign-in). After sign-in the app reads this month and
+// next month from the portal's own JSON calls, fetches each flight's crew list and
+// keeps everything on the device for offline lookup. Crew phone numbers are not stored.
+
+private let portalURL = URL(string: "https://iflightke.ibsplc.aero/iflight-cwp/web/getMainPage")!
+
+struct IFlightCrew: Codable, Hashable, Identifiable {
+    var id: String { crewId + rank }
+    let name, crewId, rank, pic, workType, role: String
+}
+
+struct IFlightDuty: Codable, Hashable, Identifiable {
+    var id: String { "\(legId)-\(allocationId)" }
+    let day: Date
+    let code: String
+    let itemType: String
+    let text: String
+    let departure: String
+    let arrival: String
+    let reportTime: String
+    let pairingCode: String
+    let route: String
+    let aircraft: String
+    let workType: String
+    let legId: Int
+    let allocationId: Int
+    var crew: [IFlightCrew] = []
+    var isFlight: Bool { itemType == "FLT" }
+}
+
+struct IFlightCache: Codable {
+    var duties: [IFlightDuty] = []
+    var syncedAt: Date?
+}
+
+@MainActor @Observable
+final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    var cache = IFlightCache()
+    var log: [String] = []
+    var status = ""
+    var syncing = false
+    @ObservationIgnored private var headers: [String: String] = [:]
+    @ObservationIgnored private var autoSynced = false
+    @ObservationIgnored lazy var webView: WKWebView = makeWebView()
+
+    private static var fileURL: URL {
+        URL.applicationSupportDirectory.appending(path: "iflight-cache.json")
+    }
+
+    override init() {
+        super.init()
+        if let data = try? Data(contentsOf: Self.fileURL),
+           let saved = try? Self.decoder.decode(IFlightCache.self, from: data) { cache = saved }
+    }
+
+    private static let decoder: JSONDecoder = { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }()
+    private static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        if let data = try? Self.encoder.encode(cache) {
+            try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    private func makeWebView() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        // Records the portal's own request headers (session token) so the app can make the same calls.
+        let hook = """
+        (function(){
+          const h = XMLHttpRequest.prototype.setRequestHeader, s = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.setRequestHeader = function(k,v){ (this.__h = this.__h || {})[k] = v; return h.apply(this, arguments); };
+          XMLHttpRequest.prototype.send = function(b){
+            if (this.__h && this.__h['_token_']) { try { window.webkit.messageHandlers.iflight.postMessage({headers: this.__h}); } catch(e) {} }
+            return s.apply(this, arguments);
+          };
+        })();
+        """
+        config.userContentController.addUserScript(WKUserScript(source: hook, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        config.userContentController.add(self, name: "iflight")
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.load(URLRequest(url: portalURL))
+        return view
+    }
+
+    nonisolated func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Header values can be booleans (Json_Only: true); keep them all as strings.
+        guard let dict = message.body as? [String: Any], let raw = dict["headers"] as? [String: Any] else { return }
+        var headers = raw.mapValues { "\($0)" }
+        if let flag = raw["Json_Only"] as? NSNumber { headers["Json_Only"] = flag.boolValue ? "true" : "false" }
+        headers["Content-Type"] = headers["Content-Type"] ?? "application/json;charset=utf-8"
+        Task { @MainActor in
+            self.headers = headers
+            if !self.autoSynced { self.autoSynced = true; await self.sync(months: [0, 1]) }
+        }
+    }
+
+    // Okta Verify is launched by a custom scheme or a universal link; WKWebView ignores both.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .allow }
+        let scheme = url.scheme?.lowercased() ?? ""
+        if !["http", "https", "about", "blob", "data"].contains(scheme) {
+            note("open external: \(url.absoluteString.prefix(80))")
+            await UIApplication.shared.open(url)
+            return .cancel
+        }
+        let text = url.absoluteString.lowercased()
+        if text.contains("okta-verify") || text.contains("oktaverify") || text.contains("launch-authenticator") {
+            note("okta link: \(url.absoluteString.prefix(80))")
+            if await UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { return .cancel }
+        }
+        return .allow
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { webView.load(URLRequest(url: url)) }
+        return nil
+    }
+
+    private func note(_ text: String) {
+        log.insert("\(Date.now.formatted(date: .omitted, time: .standard)) \(text)", at: 0)
+        if log.count > 50 { log.removeLast() }
+    }
+
+    private func post(_ path: String, _ body: [String: Any]) async throws -> Any {
+        let bodyText = String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
+        let js = """
+        const r = await fetch(path, {method: 'POST', headers: hdrs, body: body, credentials: 'same-origin'});
+        return r.status + '|' + await r.text();
+        """
+        let result = try await webView.callAsyncJavaScript(js, arguments: ["path": "/iflight-cwp/web/" + path, "hdrs": headers, "body": bodyText], contentWorld: .page) as? String ?? ""
+        guard result.hasPrefix("200|") else { throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "\(path) \(result.prefix(60))"]) }
+        return try JSONSerialization.jsonObject(with: Data(result.dropFirst(4).utf8))
+    }
+
+    /// offsets: 0 = this month, 1 = next month. Replaces only those months in the saved cache.
+    func sync(months offsets: [Int]) async {
+        guard !syncing else { return }
+        guard headers["_token_"] != nil else { status = "Sign in first"; return }
+        syncing = true; defer { syncing = false }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
+        var duties: [String: IFlightDuty] = [:]
+        var ranges: [ClosedRange<Date>] = []
+        do {
+            for offset in offsets {
+                let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
+                let end = cal.date(byAdding: DateComponents(month: 1, day: -1), to: start)!
+                status = "Schedule \(start.formatted(.dateTime.month().year()))…"
+                let json = try await post("getMySchedule", [
+                    "fromDate": Self.stamp(start, cal), "toDate": Self.stamp(end, cal),
+                    "timeModeData": ["currentTimeMode": "UTC", "toTimeMode": "LOCAL"],
+                    "isPublished": true, "baseStation": NSNull(),
+                    "previousPeriodSelector": false, "nextPeriodSelector": false, "sltMode": true,
+                ])
+                ranges.append(start...end)
+                for duty in Self.parseSchedule(json, cal) where duties[duty.id] == nil && (start...end).contains(duty.day) { duties[duty.id] = duty }
+            }
+            var list = duties.values.sorted { $0.day < $1.day }
+            let flights = list.indices.filter { list[$0].isFlight }
+            for (n, i) in flights.enumerated() {
+                status = "Crew \(n + 1)/\(flights.count) \(list[i].code)"
+                if let json = try? await post("getCrewListAndCrewContact", ["flightLegInfoId": list[i].legId, "crewAllocationId": list[i].allocationId]) {
+                    list[i].crew = Self.parseCrew(json)
+                }
+            }
+            let kept = cache.duties.filter { d in !ranges.contains { $0.contains(d.day) } && !list.contains { $0.id == d.id } }
+            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now)
+            save()
+            let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated)) }.joined(separator: ", ")
+            status = "Saved \(names): \(flights.count) flights"
+            note(status)
+        } catch {
+            status = "Sync failed: \(error.localizedDescription)"
+            note(status)
+        }
+    }
+
+    private static func stamp(_ date: Date, _ cal: Calendar) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02dT00:00:00.0", c.year!, c.month!, c.day!)
+    }
+
+    private static func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue ?? (v as? String).flatMap(Int.init) }
+
+    static func parseSchedule(_ json: Any, _ cal: Calendar) -> [IFlightDuty] {
+        guard let days = ((json as? [String: Any])?["rcData"] as? [String: Any])?["calendarData"] as? [String: Any] else { return [] }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = cal; f.timeZone = cal.timeZone; f.dateFormat = "d MMM yyyy"
+        var out: [IFlightDuty] = []
+        for (key, value) in days {
+            guard let day = f.date(from: key), let acts = (value as? [String: Any])?["activities"] as? [[String: Any]] else { continue }
+            for a in acts {
+                guard let leg = int(a["flightOrAcyId"]), let alloc = int(a["crewAllocationId"]) else { continue }
+                out.append(IFlightDuty(
+                    day: day, code: a["type"] as? String ?? a["activityCode"] as? String ?? "?",
+                    itemType: a["itemType"] as? String ?? "", text: (a["text"] as? String ?? "").trimmingCharacters(in: .whitespaces),
+                    departure: a["departureStation"] as? String ?? "", arrival: a["arrivalStation"] as? String ?? "",
+                    reportTime: a["reportTime"] as? String ?? "", pairingCode: a["pairingCode"] as? String ?? "",
+                    route: a["pairingRoute"] as? String ?? "", aircraft: a["pairingAircraftSubTypes"] as? String ?? "",
+                    workType: a["workType"] as? String ?? "", legId: leg, allocationId: alloc))
+            }
+        }
+        return out
+    }
+
+    static func parseCrew(_ json: Any) -> [IFlightCrew] {
+        guard let list = (json as? [String: Any])?["cwpCrewDetailsDTOList"] as? [[String: Any]] else { return [] }
+        return list.map {
+            IFlightCrew(name: "\($0["lastName"] as? String ?? "") \($0["firstName"] as? String ?? "")",
+                        crewId: $0["crewIdentifier"] as? String ?? "",
+                        rank: $0["overridenRank"] as? String ?? $0["rankCode"] as? String ?? "",
+                        pic: $0["picCode"] as? String ?? "",
+                        workType: $0["workType"] as? String ?? "",
+                        role: ($0["crewRole"] as? [String] ?? []).joined(separator: ","))
+        }
+    }
+}
+
+private struct PortalWebView: UIViewRepresentable {
+    let webView: WKWebView
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+struct IFlightView: View {
+    @State private var model = IFlightModel()
+    @State private var mode = 1
+    @State private var search = ""
+
+    private var flights: [IFlightDuty] {
+        let all = model.cache.duties.filter(\.isFlight)
+        let q = search.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !q.isEmpty else { return all }
+        return all.filter { d in
+            d.code.uppercased().contains(q) || d.departure.contains(q) || d.arrival.contains(q)
+                || d.crew.contains { $0.name.uppercased().contains(q) || $0.crewId.contains(q) }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Picker("", selection: $mode) {
+                    Text("Sign in").tag(0)
+                    Text("Flights (\(model.cache.duties.filter(\.isFlight).count))").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+
+                if mode == 0 {
+                    PortalWebView(webView: model.webView)
+                    IFlightSyncBar(model: model)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            IFlightStatusLine(model: model)
+                            if flights.isEmpty {
+                                Card { Text(model.cache.syncedAt == nil ? "Sign in once to download this month and next month." : "No flights").foregroundStyle(Color.ccMuted) }
+                            }
+                            ForEach(flights) { IFlightCard(duty: $0) }
+                            if !model.log.isEmpty {
+                                Card {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        SectionLabel("Log")
+                                        ForEach(model.log, id: \.self) { Text($0).font(.caption2.monospaced()).foregroundStyle(Color.ccMuted) }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.bottom, 24)
+                    }
+                    .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Flight, airport or crew")
+                }
+            }
+            .screenBackground()
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
+    }
+}
+
+private struct IFlightStatusLine: View {
+    let model: IFlightModel
+    var body: some View {
+        HStack(spacing: 8) {
+            if model.syncing { ProgressView().controlSize(.small) }
+            else { Image(systemName: model.status.hasPrefix("Sync failed") ? "exclamationmark.triangle.fill" : "checkmark.icloud") }
+            VStack(alignment: .leading, spacing: 1) {
+                if let at = model.cache.syncedAt {
+                    Text("Saved \(at.formatted(date: .abbreviated, time: .shortened)) · offline ready").font(.caption.weight(.semibold))
+                }
+                if !model.status.isEmpty { Text(model.status).font(.caption2).lineLimit(2) }
+            }
+            Spacer()
+        }
+        .foregroundStyle(model.status.hasPrefix("Sync failed") ? Color.orange : Color.ccMuted)
+        .padding(.horizontal, 4)
+    }
+}
+
+private struct IFlightSyncBar: View {
+    let model: IFlightModel
+    private func syncButton(_ title: String, offset: Int) -> some View {
+        let month = (Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now).formatted(.dateTime.month(.abbreviated))
+        return Button { Task { await model.sync(months: [offset]) } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.down.circle")
+                Text(title).fontWeight(.semibold)
+                Text(month).foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            if !model.status.isEmpty || model.syncing {
+                HStack(spacing: 6) {
+                    if model.syncing { ProgressView().controlSize(.small) }
+                    Text(model.status).font(.caption).lineLimit(1)
+                }
+                .foregroundStyle(model.status.hasPrefix("Sync failed") ? Color.orange : Color.ccMuted)
+            }
+            HStack(spacing: 10) {
+                syncButton("This Month", offset: 0)
+                syncButton("Next Month", offset: 1)
+            }
+            .disabled(model.syncing)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+}
+
+private struct IFlightCard: View {
+    let duty: IFlightDuty
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
+                    Spacer()
+                    Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated)))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
+                }
+                if !duty.text.isEmpty {
+                    Text(duty.text).font(.headline.monospacedDigit()).foregroundStyle(Color.ccInk)
+                }
+                HStack(spacing: 14) {
+                    if !duty.reportTime.isEmpty { Label("Report \(duty.reportTime)", systemImage: "clock") }
+                    if !duty.aircraft.isEmpty { Label(duty.aircraft, systemImage: "airplane") }
+                    if !duty.route.isEmpty { Label(duty.route, systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                }
+                .font(.caption).foregroundStyle(Color.ccMuted).lineLimit(1)
+
+                Divider()
+                if duty.crew.isEmpty {
+                    Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(duty.crew) { c in
+                            HStack(spacing: 10) {
+                                Text(c.pic.isEmpty ? c.rank : c.pic)
+                                    .font(.caption.weight(.bold).monospaced())
+                                    .frame(width: 34, height: 24)
+                                    .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
+                                    .foregroundStyle(Color.ccBlue)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
+                                    Text("\(c.crewId) · \(c.rank) · \(c.workType)\(c.role.isEmpty ? "" : " · \(c.role)")")
+                                        .font(.caption2).foregroundStyle(Color.ccMuted)
+                                }
+                                Spacer()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

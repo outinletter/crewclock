@@ -228,10 +228,10 @@ final class AppStore {
         }
         for r in intervals {
             guard let next = intervalNext(r) else { continue }
-            upcoming.append(CrewSurfaceAlarm(id: r.id, label: r.label, at: next.timeIntervalSince1970, zone: homeZone, flightDeparture: nil))
+            upcoming.append(CrewSurfaceAlarm(id: r.id, label: r.label, at: next.timeIntervalSince1970, zone: homeZone, flightDeparture: nil, totalSeconds: r.minutes * 60))
         }
         upcoming.sort { $0.at < $1.at }
-        let next = upcomingFlight
+        let next = sortedFlights.last { f in f.departure <= now && (f.arrival ?? f.departure.addingTimeInterval(86400)) > now } ?? upcomingFlight
         let payload = CrewSurfacePayload(
             updatedAt: now.timeIntervalSince1970, alarms: upcoming,
             flight: next.map(flightLabel) ?? "", flightNumber: next?.number,
@@ -533,9 +533,10 @@ final class AppStore {
             guard let zoneName, let tz = TimeZone(identifier: zoneName), seen.insert(zoneName).inserted else { return }
             var cal = Calendar(identifier: .gregorian)
             cal.timeZone = tz
+            // Next local whole hour at or after `start`; works for :30/:45 offsets.
             let comps = cal.dateComponents([.minute, .second], from: start)
-            let toHour = Double((60 - (comps.minute ?? 0)) % 60) * 60 - Double(comps.second ?? 0)
-            var t = start.addingTimeInterval(toHour)
+            let past = Double((comps.minute ?? 0) * 60 + (comps.second ?? 0))
+            var t = start.addingTimeInterval(past == 0 ? 0 : 3600 - past)
             var ticks: [(x: Double, text: String)] = []
             while t <= end {
                 let hour = cal.component(.hour, from: t)

@@ -149,6 +149,14 @@ struct CrewNextAlarmActivity: Widget {
           .monospacedDigit()
           .lineLimit(1)
           .minimumScaleFactor(0.7)
+
+          let total = TimeInterval(context.state.totalSeconds ?? 3600)
+          let end = context.state.date
+          let start = min(Date(), end.addingTimeInterval(-total))
+          if end > Date() {
+            ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+              .tint(.blue)
+          }
         }
       }
       .padding(.vertical, 10)
