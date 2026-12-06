@@ -118,8 +118,13 @@ struct SettingsView: View {
                 ForEach(PresetGroup.allCases) { group in presetSection(group) }
 
                 Section {
+                    Picker(selection: Binding(get: { store.settings.language }, set: { v in update { $0.language = v } })) {
+                        ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+                    } label: {
+                        Label("Language", systemImage: "globe")
+                    }
                     Picker(selection: Binding(get: { store.settings.appearance }, set: { v in update { $0.appearance = v } })) {
-                        ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(Appearance.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                     } label: {
                         Label("Appearance", systemImage: "moon")
                     }

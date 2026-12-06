@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "43E81F15A96CEE98A9758D95"
+               BlueprintIdentifier = "C7B91DCB5AB4FEDD10F62E48"
                BuildableName = "CrewClockNative.app"
                BlueprintName = "CrewClockNative"
                ReferencedContainer = "container:CrewClockNative.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "43E81F15A96CEE98A9758D95"
+            BlueprintIdentifier = "C7B91DCB5AB4FEDD10F62E48"
             BuildableName = "CrewClockNative.app"
             BlueprintName = "CrewClockNative"
             ReferencedContainer = "container:CrewClockNative.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "43E81F15A96CEE98A9758D95"
+            BlueprintIdentifier = "C7B91DCB5AB4FEDD10F62E48"
             BuildableName = "CrewClockNative.app"
             BlueprintName = "CrewClockNative"
             ReferencedContainer = "container:CrewClockNative.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "43E81F15A96CEE98A9758D95"
+            BlueprintIdentifier = "C7B91DCB5AB4FEDD10F62E48"
             BuildableName = "CrewClockNative.app"
             BlueprintName = "CrewClockNative"
             ReferencedContainer = "container:CrewClockNative.xcodeproj">

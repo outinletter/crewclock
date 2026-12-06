@@ -148,7 +148,14 @@ enum Appearance: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum AppLanguage: String, Codable, CaseIterable, Identifiable {
+    case ko, en
+    var id: String { rawValue }
+    var title: String { self == .ko ? "한국어" : "English" }
+}
+
 struct AppSettings: Codable, Equatable {
+    var language = AppLanguage.ko
     var appearance = Appearance.system
     var liveActivity = false
     var baseApt = "ICN"
@@ -196,6 +203,7 @@ extension AppSettings {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
+        language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .ko
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .system
         liveActivity = try c.decodeIfPresent(Bool.self, forKey: .liveActivity) ?? false
         baseApt = try c.decodeIfPresent(String.self, forKey: .baseApt) ?? "ICN"

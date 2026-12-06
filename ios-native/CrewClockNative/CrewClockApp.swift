@@ -33,6 +33,7 @@ struct CrewClockApp: App {
             .environment(store)
             .environment(importer)
             .preferredColorScheme(scheme)
+            .environment(\.locale, Locale(identifier: store.settings.language.rawValue))
             .task { await store.start() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await store.refresh() } }

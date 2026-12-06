@@ -36,6 +36,7 @@ struct CrewSurfacePayload: Codable {
   var arrivalCity: String? = nil
   var departureAt: Double? = nil
   var arrivalAt: Double? = nil
+  var language: String? = nil
   var next: CrewSurfaceAlarm? { alarms.filter { $0.date > Date() }.min { $0.at < $1.at } }
   static let empty = CrewSurfacePayload(updatedAt: 0, alarms: [], flight: "", flightNumber: nil, departureAirport: nil, arrivalAirport: nil, departureTime: nil, arrivalTime: nil, allowed: false)
   static let key = "crewclock.surface.payload"

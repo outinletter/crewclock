@@ -11,7 +11,10 @@ app = proj.new_target(:application, 'CrewClockNative', :ios, '26.0')
 group = proj.main_group.new_group('CrewClockNative', 'CrewClockNative')
 refs = Dir.glob('CrewClockNative/*.swift').sort.map { |f| group.new_file(File.basename(f)) }
 app.add_file_references(refs + [shared])
-app.add_resources([group.new_file('Assets.xcassets'), group.new_file('Resources/airport_timezones.json'), group.new_file('Resources/airport_coords.json'), group.new_file('Resources/airport_cities.json'), group.new_file('Resources/city_photo_credits.txt'), group.new_file('PrivacyInfo.xcprivacy')])
+app.add_resources([group.new_file('Assets.xcassets'), group.new_file('Resources/airport_timezones.json'), group.new_file('Resources/airport_coords.json'), group.new_file('Resources/airport_cities.json'), group.new_file('Resources/city_photo_credits.txt'), group.new_file('PrivacyInfo.xcprivacy'), *%w[ko en].map { |l| r = group.new_file("Resources/#{l}.lproj"); r.last_known_file_type = 'folder'; r }])
+if Dir.exist?('CrewClockWidgets/CityImages')
+  ci = proj.main_group.new_file('CrewClockWidgets/CityImages'); ci.last_known_file_type = 'folder'; app.add_resources([ci])
+end
 group.new_file('Info.plist'); group.new_file('CrewClock.entitlements')
 app.build_configurations.each do |c|
   s = c.build_settings
@@ -29,7 +32,7 @@ app.build_configurations.each do |c|
   s['DEVELOPMENT_TEAM'] = team
   s['CODE_SIGN_STYLE'] = 'Automatic'
   s['MARKETING_VERSION'] = '1.0.8'
-  s['CURRENT_PROJECT_VERSION'] = '110'
+  s['CURRENT_PROJECT_VERSION'] = '112'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
   s['SWIFT_VERSION'] = '5.0'
 end
@@ -49,7 +52,7 @@ widget.build_configurations.each do |c|
   s['DEVELOPMENT_TEAM'] = team
   s['CODE_SIGN_STYLE'] = 'Automatic'
   s['MARKETING_VERSION'] = '1.0.8'
-  s['CURRENT_PROJECT_VERSION'] = '110'
+  s['CURRENT_PROJECT_VERSION'] = '112'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
   s['SWIFT_VERSION'] = '5.0'
   s['SKIP_INSTALL'] = 'YES'

@@ -11,6 +11,10 @@ struct CrewRemainingTime: View {
   }
 }
 
+extension CrewSurfacePayload {
+  func tr(_ en: String, _ ko: String) -> String { language == "en" ? en : ko }
+}
+
 struct CrewAlarmEntry: TimelineEntry { var date: Date; var payload: CrewSurfacePayload }
 struct CrewAlarmProvider: TimelineProvider {
   func placeholder(in context: Context) -> CrewAlarmEntry { .init(date: Date(), payload: .empty) }
@@ -74,17 +78,10 @@ struct CrewNextAlarmView: View {
             Text(next.label).font(.caption).lineLimit(1)
             Text(next.clockText).font(.title3.bold()).monospacedDigit()
           } else {
-            VStack(alignment: .center, spacing: 5) {
-              Text("\(shortDate) · \(flightDetail)")
-                .font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
-              HStack(spacing: 4) {
-                Text("\(next.label) · \(next.clockText) · -")
-                CrewRemainingTime(date: next.date)
-              }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
-            }.frame(maxWidth: .infinity, alignment: .center)
+            CrewMediumFlightView(payload: entry.payload, alarm: next, now: entry.date)
           }
         } else {
-          Text(entry.payload.allowed ? "No upcoming reservation" : "Open CrewClock to check alarms").font(.caption)
+          Text(entry.payload.allowed ? entry.payload.tr("No upcoming reservation", "예정된 예약 없음") : entry.payload.tr("Open CrewClock to check alarms", "CrewClock을 열어 알람을 확인하세요")).font(.caption)
         }
       }
     }
@@ -92,6 +89,11 @@ struct CrewNextAlarmView: View {
   var body: some View {
     if family == .systemLarge {
       CrewLargeFlightView(payload: entry.payload, now: entry.date).widgetURL(URL(string: "crewclock://briefing"))
+    } else if family == .systemMedium, entry.payload.allowed, primary != nil {
+      content.foregroundStyle(Color.primary).widgetURL(URL(string: "crewclock://briefing"))
+        .containerBackground(for: .widget) {
+          LinearGradient(colors: [Color.blue.opacity(0.28), Color.blue.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     } else { standard }
   }
   var standard: some View {
@@ -100,6 +102,44 @@ struct CrewNextAlarmView: View {
   }
 
 }
+struct CrewMediumFlightView: View {
+  let payload: CrewSurfacePayload
+  let alarm: CrewSurfaceAlarm
+  let now: Date
+  var body: some View {
+    let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Label(payload.flightNumber ?? payload.flight, systemImage: "airplane").font(.system(size: 15, weight: .bold)).foregroundStyle(.blue)
+        Spacer()
+        Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+      }
+      HStack(alignment: .center, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(from).font(.system(size: 36, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+          Text(payload.departureTime ?? "—").font(.system(size: 18, weight: .bold)).monospacedDigit()
+        }
+        Spacer(minLength: 0)
+        Image(systemName: "arrow.right").font(.system(size: 18, weight: .bold)).foregroundStyle(.secondary)
+        Spacer(minLength: 0)
+        VStack(alignment: .trailing, spacing: 0) {
+          Text(to).font(.system(size: 36, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+          Text(payload.arrivalTime ?? "—").font(.system(size: 18, weight: .bold)).monospacedDigit()
+        }
+      }
+      HStack(spacing: 6) {
+        Image(systemName: "alarm.fill").font(.system(size: 12)).foregroundStyle(.blue)
+        Text("\(alarm.label) · \(alarm.clockText)").font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 4)
+        CrewRemainingTime(date: alarm.date).font(.system(size: 14, weight: .bold)).monospacedDigit()
+      }
+      .padding(.horizontal, 10).padding(.vertical, 5)
+      .background(Color.primary.opacity(0.08), in: Capsule())
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 struct CrewCityBackground: View {
   let code: String
   var body: some View {
@@ -124,41 +164,43 @@ struct CrewLargeFlightView: View {
   let now: Date
   var body: some View {
     let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
-    let stops = payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.sorted { $0.at < $1.at }.prefix(5)
-    VStack(alignment: .leading, spacing: 8) {
+    let stops = payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.sorted { $0.at < $1.at }.prefix(4)
+    VStack(alignment: .leading, spacing: 6) {
       HStack {
         Text(payload.flightNumber ?? payload.flight).font(.system(size: 17, weight: .bold))
         Spacer()
         Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 13, weight: .semibold)).opacity(0.85)
       }
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(from).font(.system(size: 36, weight: .heavy))
-        Image(systemName: "arrow.right").font(.system(size: 18, weight: .semibold))
-        Text(to).font(.system(size: 36, weight: .heavy))
+        Text(from).font(.system(size: 54, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+        Spacer(minLength: 0)
+        Image(systemName: "arrow.right").font(.system(size: 24, weight: .bold))
+        Spacer(minLength: 0)
+        Text(to).font(.system(size: 54, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
       }
       HStack {
         Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
         Text(payload.arrivalCity ?? "").frame(maxWidth: .infinity, alignment: .trailing)
-      }.font(.system(size: 13, weight: .medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.7)
+      }.font(.system(size: 15, weight: .semibold)).opacity(0.95).lineLimit(1).minimumScaleFactor(0.7)
       HStack(spacing: 14) {
         VStack(alignment: .leading, spacing: 1) {
-          Text("DEP \(from)").font(.system(size: 11, weight: .semibold)).opacity(0.7)
-          Text(payload.departureTime ?? "—").font(.system(size: 24, weight: .bold)).monospacedDigit()
+          Text(payload.tr("DEP \(from)", "출발 \(from)")).font(.system(size: 12, weight: .bold)).opacity(0.8)
+          Text(payload.departureTime ?? "—").font(.system(size: 30, weight: .bold)).monospacedDigit()
         }
         VStack(alignment: .leading, spacing: 1) {
-          Text("ARR \(to)").font(.system(size: 11, weight: .semibold)).opacity(0.7)
-          Text(payload.arrivalTime ?? "—").font(.system(size: 24, weight: .bold)).monospacedDigit()
+          Text(payload.tr("ARR \(to)", "도착 \(to)")).font(.system(size: 12, weight: .bold)).opacity(0.8)
+          Text(payload.arrivalTime ?? "—").font(.system(size: 30, weight: .bold)).monospacedDigit()
         }
         Spacer()
         if let at = payload.arrivalAt, Date(timeIntervalSince1970: at) > now {
           VStack(alignment: .trailing, spacing: 1) {
-            Text("ARRIVES IN").font(.system(size: 10, weight: .semibold)).opacity(0.7)
+            Text(payload.tr("ARRIVES IN", "도착까지")).font(.system(size: 11, weight: .bold)).opacity(0.8)
             Text(timerInterval: now...Date(timeIntervalSince1970: at), countsDown: true, showsHours: true)
               .font(.system(size: 16, weight: .bold)).monospacedDigit().frame(width: 84, alignment: .trailing)
           }
         } else if let at = payload.departureAt, Date(timeIntervalSince1970: at) > now {
           VStack(alignment: .trailing, spacing: 1) {
-            Text("DEPARTS IN").font(.system(size: 10, weight: .semibold)).opacity(0.7)
+            Text(payload.tr("DEPARTS IN", "출발까지")).font(.system(size: 11, weight: .bold)).opacity(0.8)
             Text(timerInterval: now...Date(timeIntervalSince1970: at), countsDown: true, showsHours: true)
               .font(.system(size: 16, weight: .bold)).monospacedDigit().frame(width: 84, alignment: .trailing)
           }
@@ -166,7 +208,7 @@ struct CrewLargeFlightView: View {
       }
       Divider().overlay(Color.white.opacity(0.4))
       if stops.isEmpty {
-        Text("No upcoming alarms").font(.system(size: 13)).opacity(0.8)
+        Text(payload.tr("No upcoming alarms", "예정된 알람 없음")).font(.system(size: 14)).opacity(0.8)
       } else {
         ForEach(Array(stops.enumerated()), id: \.element.id) { i, a in
           HStack {
@@ -194,7 +236,7 @@ struct CrewNextAlarmWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "CrewNextAlarm", provider: CrewAlarmProvider()) { CrewNextAlarmView(entry: $0) }
       .configurationDisplayName("Next CrewClock alarm").description("The next confirmed alarm and its time zone.")
-      .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+      .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
   }
 }
 struct CrewFlightCardWidget: Widget {
@@ -333,4 +375,4 @@ struct CrewNextAlarmActivity: Widget {
     }
   }
 }
-@main struct CrewClockWidgetBundle: WidgetBundle { var body: some Widget { CrewNextAlarmWidget(); CrewFlightCardWidget(); CrewNextAlarmActivity() } }
+@main struct CrewClockWidgetBundle: WidgetBundle { var body: some Widget { CrewNextAlarmWidget(); CrewNextAlarmActivity() } }

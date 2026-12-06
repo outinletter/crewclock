@@ -241,7 +241,8 @@ final class AppStore {
             arrivalTime: next.flatMap { f in f.arrival.map { Fmt.time($0, zone: zone(f.to)) } },
             allowed: AlarmEngine.authorized,
             departureCity: next.flatMap { AirportCoords.city($0.from) }, arrivalCity: next.flatMap { AirportCoords.city($0.to) },
-            departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970)
+            departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970,
+            language: settings.language.rawValue)
         do {
             try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity)
             surfaceError = nil

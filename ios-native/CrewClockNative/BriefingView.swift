@@ -3,6 +3,7 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppStore.self) private var store
     @Environment(ImportCoordinator.self) private var importer
+    @Environment(\.colorScheme) private var colorScheme
     @State private var newTask = ""
     @State private var editMode = EditMode.inactive
     @State private var editingReminder: AlarmRecord?
@@ -141,8 +142,13 @@ struct BriefingView: View {
         }
     }
 
+    private func cityPhoto(_ code: String) -> UIImage? {
+        Bundle.main.path(forResource: code.uppercased(), ofType: "jpg", inDirectory: "CityImages").flatMap { UIImage(contentsOfFile: $0) }
+    }
+
     private func hero(_ f: Flight) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let photo = cityPhoto(f.to)
+        return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 SectionLabel("\(f.number) · \(Fmt.badge(f.departure, zone: store.zone(f.from)))" + (store.settings.displayUTC ? " · UTC" : ""), color: .ccBlue)
                 Spacer()
@@ -179,8 +185,18 @@ struct BriefingView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background {
+            ZStack {
+                if let photo {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                    LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                } else {
+                    LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .environment(\.colorScheme, photo == nil ? colorScheme : .dark)
     }
 
     @ViewBuilder
@@ -220,6 +236,7 @@ struct BriefingView: View {
                          note: String? = nil, base: String? = nil) -> some View {
         VStack(alignment: align, spacing: 2) {
             Text(code).font(.largeTitle.weight(.heavy)).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Color.ccInk)
+            if let city = AirportCoords.city(code) { Text(city).font(.subheadline.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7) }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(time).font(.title.weight(.heavy).monospacedDigit()).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(Color.ccBlue)
                 if let note { Text(note).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk.opacity(0.7)) }
