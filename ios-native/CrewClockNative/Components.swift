@@ -281,11 +281,15 @@ struct IntervalSheet: View {
     let existing: IntervalReminder?
     @State private var label: String
     @State private var minutes: Int
+    @State private var workMinutes: Int
+    @State private var repeatCount: Int
 
     init(existing: IntervalReminder?) {
         self.existing = existing
         _label = State(initialValue: existing?.label ?? "")
         _minutes = State(initialValue: existing?.minutes ?? 60)
+        _workMinutes = State(initialValue: existing?.workMinutes ?? 0)
+        _repeatCount = State(initialValue: existing?.repeatCount ?? 0)
     }
 
     var body: some View {
@@ -295,10 +299,12 @@ struct IntervalSheet: View {
             if let existing, let i = next.firstIndex(where: { $0.id == existing.id }) {
                 next[i].label = name.isEmpty ? "Repeating reminder" : name
                 next[i].minutes = minutes
+                next[i].workMinutes = workMinutes
+                next[i].repeatCount = repeatCount
             } else {
                 guard next.count < 16 else { throw AppError("Up to 16 repeating reminders are supported.") }
                 next.append(IntervalReminder(id: "interval_\(store.newID())", label: name.isEmpty ? "Repeating reminder" : name,
-                                             minutes: minutes, enabled: true, anchor: Date()))
+                                             minutes: minutes, enabled: true, anchor: Date(), workMinutes: workMinutes, repeatCount: repeatCount))
             }
             try await store.saveIntervals(next)
         } content: {
@@ -308,6 +314,20 @@ struct IntervalSheet: View {
                 Text("Repeat every")
             } footer: {
                 Text("After Stop, the next reminder is scheduled for the selected interval.")
+            }
+            Section {
+                DurationPicker(minutes: $workMinutes, maxHours: 23)
+            } header: {
+                Text("Work time after Stop")
+            } footer: {
+                Text("Time spent on the activity (e.g. reading). The interval starts counting after this time. 0 = start immediately.")
+            }
+            Section {
+                Stepper(value: $repeatCount, in: 0...99) {
+                    Text(repeatCount == 0 ? "Repeat: unlimited" : "Repeat \(repeatCount) time\(repeatCount == 1 ? "" : "s")")
+                }
+            } footer: {
+                Text("The reminder turns itself off after it has been stopped this many times. 0 = repeat until you turn it off.")
             }
             Section { TextField("Label (optional)", text: $label) }
         }

@@ -34,6 +34,26 @@ struct IntervalReminder: Codable, Identifiable, Hashable {
     var minutes: Int
     var enabled: Bool
     var anchor: Date
+    /// Minutes of work/activity time after Stop before the next interval starts counting.
+    var workMinutes: Int = 0
+    /// Total times the reminder rings before it turns itself off. 0 = unlimited.
+    var repeatCount: Int = 0
+    var firedCount: Int = 0
+}
+
+extension IntervalReminder {
+    enum CodingKeys: String, CodingKey { case id, label, minutes, enabled, anchor, workMinutes, repeatCount, firedCount }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        label = try c.decode(String.self, forKey: .label)
+        minutes = try c.decode(Int.self, forKey: .minutes)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        anchor = try c.decode(Date.self, forKey: .anchor)
+        workMinutes = try c.decodeIfPresent(Int.self, forKey: .workMinutes) ?? 0
+        repeatCount = try c.decodeIfPresent(Int.self, forKey: .repeatCount) ?? 0
+        firedCount = try c.decodeIfPresent(Int.self, forKey: .firedCount) ?? 0
+    }
 }
 
 struct Preset: Codable, Identifiable, Hashable {

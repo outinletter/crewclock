@@ -239,7 +239,9 @@ final class AppStore {
             departureAirport: next?.from, arrivalAirport: next?.to,
             departureTime: next.map { Fmt.time($0.departure, zone: zone($0.from)) },
             arrivalTime: next.flatMap { f in f.arrival.map { Fmt.time($0, zone: zone(f.to)) } },
-            allowed: AlarmEngine.authorized)
+            allowed: AlarmEngine.authorized,
+            departureCity: next.flatMap { AirportCoords.city($0.from) }, arrivalCity: next.flatMap { AirportCoords.city($0.to) },
+            departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970)
         do {
             try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity)
             surfaceError = nil
@@ -529,19 +531,28 @@ final class AppStore {
         let every = [1, 2, 3, 4, 6, 12].first { hours / Double($0) <= 7 } ?? 24
         var ribbon = DutyRibbon()
         var seen = Set<String>()
+        // One shared set of tick instants (whole local hours of the departure airport) so every
+        // row lines up vertically; each row prints its own local time at that instant.
+        var tickTimes: [Date] = []
+        if let depZone = zone(f.from).flatMap(TimeZone.init(identifier:)) {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = depZone
+            let comps = cal.dateComponents([.minute, .second], from: start)
+            let past = Double((comps.minute ?? 0) * 60 + (comps.second ?? 0))
+            var t = start.addingTimeInterval(past == 0 ? 0 : 3600 - past)
+            while t <= end {
+                if cal.component(.hour, from: t) % every == 0 { tickTimes.append(t) }
+                t = t.addingTimeInterval(3600)
+            }
+        }
         func axis(_ label: String, _ zoneName: String?) {
             guard let zoneName, let tz = TimeZone(identifier: zoneName), seen.insert(zoneName).inserted else { return }
             var cal = Calendar(identifier: .gregorian)
             cal.timeZone = tz
-            // Next local whole hour at or after `start`; works for :30/:45 offsets.
-            let comps = cal.dateComponents([.minute, .second], from: start)
-            let past = Double((comps.minute ?? 0) * 60 + (comps.second ?? 0))
-            var t = start.addingTimeInterval(past == 0 ? 0 : 3600 - past)
-            var ticks: [(x: Double, text: String)] = []
-            while t <= end {
-                let hour = cal.component(.hour, from: t)
-                if hour % every == 0 { ticks.append((at(t), String(format: "%02d", hour))) }
-                t = t.addingTimeInterval(3600)
+            let ticks: [(x: Double, text: String)] = tickTimes.map { t in
+                let c = cal.dateComponents([.hour, .minute], from: t)
+                let text = (c.minute ?? 0) == 0 ? String(format: "%02d", c.hour ?? 0) : String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+                return (at(t), text)
             }
             ribbon.axes.append(RibbonAxis(label: label, ticks: ticks))
         }

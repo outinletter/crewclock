@@ -113,7 +113,7 @@ struct AlarmsView: View {
             Button { sheet = .personal(a) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Fmt.time(a.time, zone: zone) + " (L)")
-                        .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                        .font(.title.weight(.semibold).monospacedDigit())
                         .foregroundStyle(a.active ? Color.ccBlue : Color.ccMuted)
                     Text(Fmt.displayDate(a.time, zone: zone) + (a.label.isEmpty ? "" : " · \(a.label)"))
                         .font(.footnote).foregroundStyle(Color.ccMuted).lineLimit(1)
@@ -141,7 +141,7 @@ struct AlarmsView: View {
         let zone = store.deviceZone
         return VStack(alignment: .leading, spacing: 4) {
             Text(Fmt.time(a.time, zone: zone) + " (L)")
-                .font(.system(size: 22, weight: .semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
+                .font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
             Text(Fmt.displayDate(a.time, zone: zone) + " · \(a.label)")
                 .font(.footnote).foregroundStyle(Color.ccMuted).lineLimit(1)
             if a.kind == .timer {

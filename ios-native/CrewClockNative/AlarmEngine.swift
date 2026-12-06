@@ -227,12 +227,13 @@ enum AlarmEngine {
             for index in saved.indices where saved[index].enabled {
                 let record = saved[index]
                 let old = previous.first { $0.id == record.id }
-                let unchanged = old?.enabled == true && old?.minutes == record.minutes && old?.label == record.label
+                let unchanged = old?.enabled == true && old?.minutes == record.minutes && old?.workMinutes == record.workMinutes && old?.repeatCount == record.repeatCount && old?.label == record.label
                 if unchanged, let raw = map[record.id], let uuid = UUID(uuidString: raw), live.contains(where: { $0.id == uuid }) {
                     saved[index].anchor = old?.anchor ?? record.anchor
                     continue
                 }
                 let uuid = UUID()
+                if !unchanged { saved[index].firedCount = 0 }
                 saved[index].anchor = unchanged ? (old?.anchor ?? Date()) : Date()
                 let date = nextDate(saved[index])
                 _ = try await manager.schedule(id: uuid, configuration: intervalConfig(saved[index], uuid: uuid, date: date))
@@ -278,7 +279,17 @@ enum AlarmEngine {
         guard map[sourceID] == alarmID, let uuid = UUID(uuidString: alarmID) else { return }
         var records = loadIntervals()
         guard let index = records.firstIndex(where: { $0.id == sourceID && $0.enabled }) else { return }
-        records[index].anchor = Date()
+        records[index].firedCount += 1
+        if records[index].repeatCount > 0 && records[index].firedCount >= records[index].repeatCount {
+            records[index].enabled = false
+            map.removeValue(forKey: sourceID)
+            storeIntervals(records)
+            defaults.set(map, forKey: "crewclock.intervalAlarmIDs")
+            if try AlarmManager.shared.alarms.contains(where: { $0.id == uuid }) { try AlarmManager.shared.stop(id: uuid) }
+            NotificationCenter.default.post(name: .crewAlarmDismissed, object: nil)
+            return
+        }
+        records[index].anchor = Date().addingTimeInterval(Double(records[index].workMinutes) * 60)
         let nextID = UUID()
         _ = try await AlarmManager.shared.schedule(
             id: nextID, configuration: intervalConfig(records[index], uuid: nextID, date: nextDate(records[index])))
@@ -427,8 +438,13 @@ final class SurfaceHub {
         let start = candidate.map { displayStart(for: $0) }
         let next: CrewSurfaceAlarm? = (start.map { Date() >= $0 } == true) ? candidate : nil
         timer?.invalidate()
-        if enabled, let start, start > Date() {
-            timer = Timer.scheduledTimer(withTimeInterval: start.timeIntervalSinceNow, repeats: false) { _ in
+        let refresh: Date? = {
+            if let start, start > Date() { return start }
+            if let next, next.date > Date() { return next.date.addingTimeInterval(1) }
+            return nil
+        }()
+        if enabled, let refresh {
+            timer = Timer.scheduledTimer(withTimeInterval: refresh.timeIntervalSinceNow, repeats: false) { _ in
                 NotificationCenter.default.post(name: .crewAlarmDismissed, object: nil)
             }
         }
@@ -438,7 +454,11 @@ final class SurfaceHub {
                   departureAirport: payload.departureAirport, arrivalAirport: payload.arrivalAirport,
                   departureTime: payload.departureTime, arrivalTime: payload.arrivalTime,
                   flightDeparture: alarm.flightDeparture.map(Date.init(timeIntervalSince1970:)),
-                  totalSeconds: alarm.totalSeconds)
+                  totalSeconds: alarm.totalSeconds,
+                  stops: alarm.flightDeparture.map { dep in
+                      payload.alarms.filter { $0.flightDeparture == dep }.sorted { $0.at < $1.at }
+                          .map { CrewTimelineStop(label: $0.label, date: $0.date) }
+                  })
         }
         for activity in Activity<CrewNextAlarmAttributes>.activities {
             if !enabled || !payload.allowed || next?.id != activity.attributes.alarmID {

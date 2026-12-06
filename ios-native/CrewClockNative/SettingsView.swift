@@ -57,7 +57,7 @@ struct SettingsView: View {
                     Stepper(value: Binding(get: { store.settings.reportMinutes }, set: { v in update { $0.reportMinutes = v } }),
                             in: 0...300, step: 5) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Report before departure")
+                            Text("Show-up time before departure")
                             Text(store.settings.reportMinutes == 0 ? "Off" : Fmt.short(store.settings.reportMinutes))
                                 .font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
                         }
@@ -91,6 +91,11 @@ struct SettingsView: View {
                 .plainRow()
 
                 ForEach(PresetGroup.allCases) { group in presetSection(group) }
+
+                Section {
+                    NavigationLink("City photo credits") { PhotoCreditsView() }
+                }
+                .plainRow()
 
                 Section {
                     ForEach(store.documents) { d in
@@ -257,5 +262,17 @@ struct HomeBaseRow: View {
             }
             text = saved
         }
+    }
+}
+
+struct PhotoCreditsView: View {
+    private var text: String {
+        Bundle.main.url(forResource: "city_photo_credits", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+    var body: some View {
+        ScrollView { Text(text).font(.caption).textSelection(.enabled).padding() }
+            .navigationTitle("City photo credits")
+            .navigationBarTitleDisplayMode(.inline)
     }
 }

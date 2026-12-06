@@ -11,7 +11,7 @@ app = proj.new_target(:application, 'CrewClockNative', :ios, '26.0')
 group = proj.main_group.new_group('CrewClockNative', 'CrewClockNative')
 refs = Dir.glob('CrewClockNative/*.swift').sort.map { |f| group.new_file(File.basename(f)) }
 app.add_file_references(refs + [shared])
-app.add_resources([group.new_file('Assets.xcassets'), group.new_file('Resources/airport_timezones.json'), group.new_file('PrivacyInfo.xcprivacy')])
+app.add_resources([group.new_file('Assets.xcassets'), group.new_file('Resources/airport_timezones.json'), group.new_file('Resources/airport_coords.json'), group.new_file('Resources/airport_cities.json'), group.new_file('Resources/city_photo_credits.txt'), group.new_file('PrivacyInfo.xcprivacy')])
 group.new_file('Info.plist'); group.new_file('CrewClock.entitlements')
 app.build_configurations.each do |c|
   s = c.build_settings
@@ -28,8 +28,8 @@ app.build_configurations.each do |c|
   s['TARGETED_DEVICE_FAMILY'] = '1'
   s['DEVELOPMENT_TEAM'] = team
   s['CODE_SIGN_STYLE'] = 'Automatic'
-  s['MARKETING_VERSION'] = '1.0.7'
-  s['CURRENT_PROJECT_VERSION'] = '104'
+  s['MARKETING_VERSION'] = '1.0.8'
+  s['CURRENT_PROJECT_VERSION'] = '106'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
   s['SWIFT_VERSION'] = '5.0'
 end
@@ -38,6 +38,7 @@ widget = proj.new_target(:app_extension, 'CrewClockWidgets', :ios, '26.0')
 wgroup = proj.main_group.new_group('CrewClockWidgets', 'CrewClockWidgets')
 widget.add_file_references([wgroup.new_file('CrewClockWidgets.swift'), shared])
 widget.add_resources([wgroup.new_file('Assets.xcassets'), wgroup.new_file('PrivacyInfo.xcprivacy')])
+widget.add_resources([wgroup.new_file('CityImages')]) if Dir.exist?('CrewClockWidgets/CityImages')
 widget.build_configurations.each do |c|
   s = c.build_settings
   s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.addvalue.crewclock.widgets'
@@ -47,8 +48,8 @@ widget.build_configurations.each do |c|
   s['TARGETED_DEVICE_FAMILY'] = '1'
   s['DEVELOPMENT_TEAM'] = team
   s['CODE_SIGN_STYLE'] = 'Automatic'
-  s['MARKETING_VERSION'] = '1.0.7'
-  s['CURRENT_PROJECT_VERSION'] = '104'
+  s['MARKETING_VERSION'] = '1.0.8'
+  s['CURRENT_PROJECT_VERSION'] = '106'
   s['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
   s['SWIFT_VERSION'] = '5.0'
   s['SKIP_INSTALL'] = 'YES'

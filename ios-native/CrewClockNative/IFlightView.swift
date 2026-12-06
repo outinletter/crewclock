@@ -237,13 +237,22 @@ struct IFlightView: View {
     @State private var search = ""
 
     private var flights: [IFlightDuty] {
-        let all = model.cache.duties.filter(\.isFlight)
+        let all = model.cache.duties.filter(\.isFlight).sorted { a, b in
+            let pa = Self.isPast(a), pb = Self.isPast(b)
+            return pa != pb ? !pa : (pa ? a.day > b.day : a.day < b.day)
+        }
         let q = search.trimmingCharacters(in: .whitespaces).uppercased()
         guard !q.isEmpty else { return all }
         return all.filter { d in
             d.code.uppercased().contains(q) || d.departure.contains(q) || d.arrival.contains(q)
                 || d.crew.contains { $0.name.uppercased().contains(q) || $0.crewId.contains(q) }
         }
+    }
+
+    static func isPast(_ d: IFlightDuty) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return d.day < cal.startOfDay(for: .now)
     }
 
     var body: some View {
@@ -254,37 +263,42 @@ struct IFlightView: View {
                     Text("Flights (\(model.cache.duties.filter(\.isFlight).count))").tag(1)
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 8)
 
                 if mode == 0 {
                     PortalWebView(webView: model.webView)
                     IFlightSyncBar(model: model)
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            IFlightStatusLine(model: model)
+                    List {
+                        Section {
+                            IFlightStatusLine(model: model).cardRow()
                             if flights.isEmpty {
                                 Card { Text(model.cache.syncedAt == nil ? "Sign in once to download this month and next month." : "No flights").foregroundStyle(Color.ccMuted) }
+                                    .cardRow()
                             }
-                            ForEach(flights) { IFlightCard(duty: $0) }
+                            ForEach(flights) { IFlightCard(duty: $0).opacity(IFlightView.isPast($0) ? 0.45 : 1).cardRow() }
                             if !model.log.isEmpty {
                                 Card {
                                     VStack(alignment: .leading, spacing: 6) {
                                         SectionLabel("Log")
-                                        ForEach(model.log, id: \.self) { Text($0).font(.caption2.monospaced()).foregroundStyle(Color.ccMuted) }
+                                        ForEach(model.log, id: \.self) { Text($0).font(.caption.monospaced()).foregroundStyle(Color.ccMuted) }
                                     }
                                 }
+                                .cardRow()
                             }
                         }
-                        .padding(.horizontal)
-                        .padding(.bottom, 24)
                     }
+                    .listStyle(.insetGrouped)
+                    .listSectionSpacing(14)
+                    .contentMargins(.top, 4, for: .scrollContent)
+                    .scrollContentBackground(.hidden)
                     .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Flight, airport or crew")
                 }
             }
             .screenBackground()
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("iFlight")
+            .toolbarTitleDisplayMode(.inlineLarge)
         }
         .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
     }
@@ -300,7 +314,7 @@ private struct IFlightStatusLine: View {
                 if let at = model.cache.syncedAt {
                     Text("Saved \(at.formatted(date: .abbreviated, time: .shortened)) · offline ready").font(.caption.weight(.semibold))
                 }
-                if !model.status.isEmpty { Text(model.status).font(.caption2).lineLimit(2) }
+                if !model.status.isEmpty { Text(model.status).font(.caption).lineLimit(2) }
             }
             Spacer()
         }
@@ -349,7 +363,6 @@ private struct IFlightSyncBar: View {
 private struct IFlightCard: View {
     let duty: IFlightDuty
     var body: some View {
-        Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
@@ -382,7 +395,7 @@ private struct IFlightCard: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
                                     Text("\(c.crewId) · \(c.rank) · \(c.workType)\(c.role.isEmpty ? "" : " · \(c.role)")")
-                                        .font(.caption2).foregroundStyle(Color.ccMuted)
+                                        .font(.caption).foregroundStyle(Color.ccMuted)
                                 }
                                 Spacer()
                             }
@@ -390,6 +403,11 @@ private struct IFlightCard: View {
                     }
                 }
             }
-        }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(
+                LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

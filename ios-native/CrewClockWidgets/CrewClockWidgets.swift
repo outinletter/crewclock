@@ -90,16 +90,122 @@ struct CrewNextAlarmView: View {
     }
   }
   var body: some View {
+    if family == .systemLarge {
+      CrewLargeFlightView(payload: entry.payload, now: entry.date).widgetURL(URL(string: "crewclock://briefing"))
+    } else { standard }
+  }
+  var standard: some View {
     content.foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
       .widgetURL(URL(string: "crewclock://briefing")).containerBackground(.background, for: .widget)
   }
 
 }
+struct CrewCityBackground: View {
+  let code: String
+  var body: some View {
+    if let path = Bundle.main.path(forResource: code.uppercased(), ofType: "jpg", inDirectory: "CityImages"),
+       let image = UIImage(contentsOfFile: path) {
+      Image(uiImage: image).resizable().scaledToFill()
+    } else {
+      let seed = code.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 360 }
+      let hue = Double(seed) / 360
+      ZStack {
+        LinearGradient(colors: [Color(hue: hue, saturation: 0.55, brightness: 0.55), Color(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.25)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        Image(systemName: "building.2.fill").font(.system(size: 120)).foregroundStyle(.white.opacity(0.12))
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(20)
+      }
+    }
+  }
+}
+
+struct CrewLargeFlightView: View {
+  let payload: CrewSurfacePayload
+  let now: Date
+  var body: some View {
+    let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
+    let stops = payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.sorted { $0.at < $1.at }.prefix(5)
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Text(payload.flightNumber ?? payload.flight).font(.system(size: 17, weight: .bold))
+        Spacer()
+        Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 13, weight: .semibold)).opacity(0.85)
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(from).font(.system(size: 36, weight: .heavy))
+        Image(systemName: "arrow.right").font(.system(size: 18, weight: .semibold))
+        Text(to).font(.system(size: 36, weight: .heavy))
+      }
+      HStack {
+        Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
+        Text(payload.arrivalCity ?? "").frame(maxWidth: .infinity, alignment: .trailing)
+      }.font(.system(size: 13, weight: .medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.7)
+      HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text("DEP \(from)").font(.system(size: 11, weight: .semibold)).opacity(0.7)
+          Text(payload.departureTime ?? "—").font(.system(size: 24, weight: .bold)).monospacedDigit()
+        }
+        VStack(alignment: .leading, spacing: 1) {
+          Text("ARR \(to)").font(.system(size: 11, weight: .semibold)).opacity(0.7)
+          Text(payload.arrivalTime ?? "—").font(.system(size: 24, weight: .bold)).monospacedDigit()
+        }
+        Spacer()
+        if let at = payload.arrivalAt, Date(timeIntervalSince1970: at) > now {
+          VStack(alignment: .trailing, spacing: 1) {
+            Text("ARRIVES IN").font(.system(size: 10, weight: .semibold)).opacity(0.7)
+            Text(timerInterval: now...Date(timeIntervalSince1970: at), countsDown: true, showsHours: true)
+              .font(.system(size: 16, weight: .bold)).monospacedDigit().frame(width: 84, alignment: .trailing)
+          }
+        } else if let at = payload.departureAt, Date(timeIntervalSince1970: at) > now {
+          VStack(alignment: .trailing, spacing: 1) {
+            Text("DEPARTS IN").font(.system(size: 10, weight: .semibold)).opacity(0.7)
+            Text(timerInterval: now...Date(timeIntervalSince1970: at), countsDown: true, showsHours: true)
+              .font(.system(size: 16, weight: .bold)).monospacedDigit().frame(width: 84, alignment: .trailing)
+          }
+        }
+      }
+      Divider().overlay(Color.white.opacity(0.4))
+      if stops.isEmpty {
+        Text("No upcoming alarms").font(.system(size: 13)).opacity(0.8)
+      } else {
+        ForEach(Array(stops.enumerated()), id: \.element.id) { i, a in
+          HStack {
+            Circle().fill(i == 0 ? Color.blue : Color.white.opacity(0.5)).frame(width: i == 0 ? 9 : 6, height: i == 0 ? 9 : 6)
+            Text(a.clockText).font(.system(size: 15, weight: i == 0 ? .bold : .semibold)).monospacedDigit()
+            Text(a.label).font(.system(size: 14, weight: i == 0 ? .semibold : .regular)).lineLimit(1)
+            Spacer()
+          }.opacity(i == 0 ? 1 : 0.85)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .foregroundStyle(.white)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .containerBackground(for: .widget) {
+      ZStack {
+        CrewCityBackground(code: payload.arrivalAirport ?? "")
+        LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+      }
+    }
+  }
+}
+
 struct CrewNextAlarmWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "CrewNextAlarm", provider: CrewAlarmProvider()) { CrewNextAlarmView(entry: $0) }
       .configurationDisplayName("Next CrewClock alarm").description("The next confirmed alarm and its time zone.")
       .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+  }
+}
+struct CrewFlightCardWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "CrewFlightCard", provider: CrewAlarmProvider()) { entry in
+      CrewLargeFlightView(payload: entry.payload, now: entry.date)
+        .widgetURL(URL(string: "crewclock://briefing"))
+    }
+    .configurationDisplayName("CrewClock flight card")
+    .description("City photo, airports, times and the upcoming alarms of your next flight.")
+    .supportedFamilies([.systemLarge])
   }
 }
 struct CrewNextAlarmActivity: Widget {
@@ -153,7 +259,9 @@ struct CrewNextAlarmActivity: Widget {
           let total = TimeInterval(context.state.totalSeconds ?? 3600)
           let end = context.state.date
           let start = min(Date(), end.addingTimeInterval(-total))
-          if end > Date() {
+          if let stops = context.state.stops, stops.count > 1 {
+            CrewTimelineBar(stops: stops, zone: context.state.zone)
+          } else if end > Date() {
             ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
               .tint(.blue)
           }
@@ -170,7 +278,21 @@ struct CrewNextAlarmActivity: Widget {
           appIcon(size: 30, cornerRadius: 7)
         }
         DynamicIslandExpandedRegion(.trailing) { Text(CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")).environment(\.timeZone, TimeZone(identifier: context.state.zone) ?? TimeZone(secondsFromGMT: 0)!) }
-        DynamicIslandExpandedRegion(.bottom) { Text(context.state.label).lineLimit(1) }
+        DynamicIslandExpandedRegion(.center) {
+          Text(context.state.flightNumber ?? context.state.flight).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+          VStack(spacing: 3) {
+            Text("\(context.state.departureAirport ?? "—") \(context.state.departureTime ?? "—") → \(context.state.arrivalAirport ?? "—") \(context.state.arrivalTime ?? "—")")
+              .font(.system(size: 16, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 4) {
+              Text(context.state.label).lineLimit(1)
+              Text("· -")
+              CrewRemainingTime(date: context.state.date)
+            }
+            .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+          }
+        }
       } compactLeading: {
         appIcon(size: 18, cornerRadius: 4)
       }
@@ -183,4 +305,4 @@ struct CrewNextAlarmActivity: Widget {
     }
   }
 }
-@main struct CrewClockWidgetBundle: WidgetBundle { var body: some Widget { CrewNextAlarmWidget(); CrewNextAlarmActivity() } }
+@main struct CrewClockWidgetBundle: WidgetBundle { var body: some Widget { CrewNextAlarmWidget(); CrewFlightCardWidget(); CrewNextAlarmActivity() } }

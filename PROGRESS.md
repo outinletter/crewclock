@@ -16,15 +16,24 @@ _최초 생성: 2026-11-26 (자동 수집 정보 기반)_
 - 기기에서 Okta Verify 로그인 성공 확인. getMySchedule 400(SYS_005)은 헤더 처리(Json_Only 불리언) 수정으로 해결 예상, 빌드 통과·기기 미확인.
 
 ## 다음 할 일
+- [ ] (보류) Safari 공유 확장으로 한 달치 스케줄·편조 수집 — 개인 빌드용. 토큰은 포털 `sessionStorage.csrfheader`(= `_token_` 헤더), PC에서 11월 6편 편조 약 1초 확인
+- [ ] App Store 빌드에서 iFlight 탭 제외 여부 결정 (심사 위험 5.2.2·2.1·5.1.2)
 - [ ] 기기에서 Okta 로그인 → 자동 수집 → 오프라인 조회 확인 (`ios-native/CrewClockNative/IFlightView.swift`)
 - [ ] 확인되면 스케줄을 Store의 Flight로 가져오기 연결 (`Store.swift`, `ImportFlow.swift`)
 
 ## 주의사항 / 결정된 사항
-- Settings는 탭이 아니라 Briefing 오른쪽 위 톱니 버튼의 시트로 연다. 탭 값: 0 Briefing, 1 Roster, 2 Alarms, 3 iFlight.
+- Settings는 5번째 탭이다(톱니 시트에서 되돌림). 탭 값: 0 Briefing, 1 Roster, 2 Alarms, 3 iFlight, 4 Settings(탭).
 - iFlight 연동은 비공개 내부 API 사용. 연락처는 표시·저장하지 않음. App Store 빌드에 넣기 전 사내 규정·심사 검토 필요.
 
 ## 최근 세션 로그
+- 2026-11-28 — iFlight 카드 그라데이션, 다가오는 비행 위·지난 비행 흐리게 아래로 정렬, 기기 설치 / 화면 확인 남음
 <!-- 최신이 위로. 형식: YYYY-MM-DD — 한 일 / 남은 일 -->
+- 2026-12-06 — Settings를 5번째 탭으로 복귀(탭 값 4), 대비·Dynamic Type 개선, 시차 바 눈금 정렬, 지도 베이스 중심, 큰 위젯을 별도 'CrewClock flight card'로 분리, 1.0.8(106) TestFlight 업로드 / 기기에서 위젯 갤러리·화면 확인 필요
+- 2026-12-06 — 쇼업 설정명·반복 횟수·Roster 듀얼 클럭·4x4(systemLarge) 위젯(도시 사진 미번들, 그라데이션 대체)·1.0.8(105) TestFlight 업로드 / 도시 사진 58장 번들(Commons, CityImages/CREDITS.txt), iFlight 탭 디자인 통일 / 기기 확인·재업로드 필요
+- 2026-12-06 — Roster 탭에 비행 통계(월/연/전체 루트 맵·블록타임·거리·공유 이미지) 추가, airport_coords.json 내장, 프로젝트 재생성 / 기기 확인 필요
+- 2026-12-06 — Live Activity·Briefing 비행 카드에 알람 시계열 바(CrewTimelineBar, Shared) 추가 / 기기 확인 필요
+- 2026-12-06 — 인터벌 리마인드에 작업 시간(workMinutes) 추가(Stop 후 작업 시간+간격 뒤 재알림), Live Activity 알람 경과 시 다음 알람으로 갱신 타이머 / 기기 확인 필요
+- 2026-11-28 — 푸시(2d9a5d7), 심사 점검(iFlight 위험 5건), 공유 확장 방식 토큰 확인 / 공유 확장은 보류
 - 2026-11-28 — Sync 바를 This Month/Next Month 두 버튼으로 정리(Home·Reload 제거), 설치 / 기기 확인 남음
 - 2026-11-28 — Sync 버튼을 이번 달/다음 달 작은 버튼으로 분리(해당 월만 캐시 교체) / 기기 확인 남음
 - 2026-11-28 — 비행 카드+편조 표시, Settings 탭→Briefing 톱니 시트, Sync 바 재디자인, 설치 / 수집 결과 확인 남음

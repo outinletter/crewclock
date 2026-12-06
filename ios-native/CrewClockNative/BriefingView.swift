@@ -11,8 +11,6 @@ struct BriefingView: View {
     @State private var renaming: PrepTask?
     @State private var renameText = ""
 
-    @State private var showSettings = false
-
     var body: some View {
         NavigationStack {
             Group {
@@ -32,13 +30,7 @@ struct BriefingView: View {
             .navigationTitle("Briefing")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
-                }
                 AddRosterToolbar()
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView().presentationDragIndicator(.visible)
             }
         }
     }
@@ -162,17 +154,23 @@ struct BriefingView: View {
                 }
             }
             HStack(alignment: .top) {
-                airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading)
+                airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC")
                 VStack(spacing: 4) {
                     Image(systemName: "airplane").foregroundStyle(Color.ccBlue)
                     Rectangle().fill(Color.ccBlue.opacity(0.3)).frame(height: 2)
                     if let arrival = f.arrival {
                         Text("\(Fmt.span(Int(arrival.timeIntervalSince(f.departure) / 60))) block")
-                            .font(.caption).foregroundStyle(Color.ccMuted)
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.75))
                     }
                 }
                 .padding(.top, 12).padding(.horizontal, 8)
-                airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing)
+                airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing,
+                        note: store.suffix == "L" ? "LT" : "UTC", base: f.arrival.map { baseText($0, f) })
+            }
+            let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
+                .map { CrewTimelineStop(label: $0.label, date: $0.time) }
+            if stops.count > 1 {
+                CrewTimelineBar(stops: stops, zone: store.shown(f.from) ?? store.deviceZone, large: true)
             }
             nextAlarmLine(f)
             dutyLines(f)
@@ -212,21 +210,29 @@ struct BriefingView: View {
             Label("Report \(Fmt.time(at, zone: store.shown(f.from))) (\(store.suffix))\(fdp)", systemImage: "person.badge.clock")
                 .font(.subheadline).foregroundStyle(Color.ccInk)
         }
-        if let gap = store.groundGap(before: f) {
-            Label("Ground time before · \(AppStore.gapText(gap.minutes)) since \(gap.previous.number)", systemImage: "clock")
-                .font(.subheadline).foregroundStyle(Color.ccMuted)
-        }
-        if let lay = store.layover(after: f) {
-            Label("Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)", systemImage: "bed.double")
-                .font(.subheadline).foregroundStyle(Color.ccMuted)
+    }
+
+    private func airport(_ code: String, _ time: String, _ align: HorizontalAlignment,
+                         note: String? = nil, base: String? = nil) -> some View {
+        VStack(alignment: align, spacing: 2) {
+            Text(code).font(.largeTitle.weight(.heavy)).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Color.ccInk)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(time).font(.title.weight(.heavy).monospacedDigit()).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(Color.ccBlue)
+                if let note { Text(note).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk.opacity(0.7)) }
+            }
+            if let base {
+                Text(base).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.8))
+            }
         }
     }
 
-    private func airport(_ code: String, _ time: String, _ align: HorizontalAlignment) -> some View {
-        VStack(alignment: align, spacing: 2) {
-            Text(code).font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.ccInk)
-            Text(time).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccBlue)
-        }
+    /// Arrival time at the base (home airport) zone, with a day offset against the arrival airport's date.
+    private func baseText(_ arrival: Date, _ f: Flight) -> String {
+        let z = store.homeZone
+        let localYMD = Fmt.ymd(arrival, zone: store.shown(f.to) ?? "UTC"), baseYMD = Fmt.ymd(arrival, zone: z)
+        let diff = ((Fmt.date(ymd: baseYMD) ?? .distantPast).timeIntervalSince(Fmt.date(ymd: localYMD) ?? .distantPast)) / 86400
+        let offset = diff == 0 ? "" : (diff > 0 ? " (+\(Int(diff)))" : " (\(Int(diff)))")
+        return "\(store.home) \(Fmt.time(arrival, zone: z))\(offset)"
     }
 
     private func countdown(to d: Date, now: Date) -> String {
@@ -402,11 +408,11 @@ struct DutyRibbonView: View {
 
     private func axisRow(_ axis: RibbonAxis, y: CGFloat, width: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            Text(axis.label).font(.caption2.weight(.semibold)).foregroundStyle(Color.ccMuted)
+            Text(axis.label).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
                 .frame(width: labelWidth, alignment: .leading).offset(y: y)
             ForEach(Array(axis.ticks.enumerated()), id: \.offset) { _, tick in
-                Text(tick.text).font(.caption2.monospacedDigit()).foregroundStyle(Color.ccInk)
-                    .frame(width: 24).offset(x: x(tick.x, width) - 12, y: y)
+                Text(tick.text).font(.caption.monospacedDigit()).foregroundStyle(Color.ccInk)
+                    .fixedSize().frame(width: 40).offset(x: x(tick.x, width) - 20, y: y)
             }
         }
     }

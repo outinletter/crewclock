@@ -41,7 +41,11 @@ struct RosterView: View {
             List {
                 Section {
                     dayBar.cardRow()
-                    RosterClockCard(alarms: dayAlarms, day: dayDate, suffix: store.suffix).cardRow()
+                    if let first = dayFlights.first {
+                        RosterDualClockCard(flight: first, nextAlarm: dayAlarms.first { $0.active && $0.time > Date() }).cardRow()
+                    } else {
+                        RosterClockCard(alarms: dayAlarms, day: dayDate, suffix: store.suffix).cardRow()
+                    }
                     Text("\(Fmt.displayDate(dayDate, zone: "UTC")) · Departure local date")
                         .font(.footnote).foregroundStyle(Color.ccMuted)
                         .frame(maxWidth: .infinity, alignment: .center).cardRow()
@@ -66,6 +70,7 @@ struct RosterView: View {
                   }
                 }
                 ForEach(dayFlights) { f in flightSection(f) }
+                Section { FlightStatsSection(day: dayDate, dayFlights: dayFlights) } header: { Text("Flight statistics") }
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(14)
@@ -143,6 +148,7 @@ struct RosterView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(f.number) · \(f.from) → \(f.to)").font(.headline).foregroundStyle(Color.ccInk)
                     Text(flightTimes(f)).font(.caption).foregroundStyle(Color.ccMuted)
+                    if let base = baseLine(f) { Text(base).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted) }
                 }
                 Spacer()
                 Menu {
@@ -168,6 +174,15 @@ struct RosterView: View {
         }
     }
 
+    private func baseTime(_ d: Date) -> String { "\(store.home) \(Fmt.time(d, zone: store.homeZone))" }
+
+    private func baseLine(_ f: Flight) -> String? {
+        guard !store.settings.displayUTC else { return nil }
+        var s = "Base · Dep \(baseTime(f.departure))"
+        if let a = f.arrival { s += " · Arr \(baseTime(a))" }
+        return s
+    }
+
     private func flightTimes(_ f: Flight) -> String {
         let dep = "Departs \(f.from) \(Fmt.time(f.departure, zone: store.shown(f.from))) (\(store.suffix))"
         guard let arrival = f.arrival else { return dep }
@@ -184,6 +199,9 @@ struct RosterView: View {
                     .font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
                 Text(a.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
                 Spacer()
+                if !store.settings.displayUTC {
+                    Text(baseTime(a.time)).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
+                }
                 Text(Fmt.offset(offset)).font(.caption).foregroundStyle(Color.ccMuted)
                 if !["Scheduled", "Done"].contains(status) {
                     Image(systemName: status == "Paused" ? "pause.circle" : "info.circle")
@@ -223,7 +241,7 @@ struct RosterClockCard: View {
                     SectionLabel(title(next), color: .ccBlue)
                     if let shown = next ?? alarms.first {
                         Text(Fmt.time(shown.time, zone: shown.zone) + " (\(suffix))")
-                            .font(.system(size: 32, weight: .heavy).monospacedDigit())
+                            .font(.largeTitle.weight(.heavy).monospacedDigit())
                             .foregroundStyle(next == nil ? Color.ccMuted : Color.ccInk)
                             .minimumScaleFactor(0.7).lineLimit(1)
                         Text(shown.label).font(.subheadline).foregroundStyle(Color.ccMuted).lineLimit(1)
@@ -338,5 +356,108 @@ struct AlarmDial: View {
             ctx.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(accent))
         }
         .accessibilityLabel("Alarm clock for the selected day")
+    }
+}
+
+/// Departure and arrival airport clocks side by side, with route, flight time and the next alarm.
+struct RosterDualClockCard: View {
+    @Environment(AppStore.self) private var store
+    let flight: Flight
+    let nextAlarm: DayAlarm?
+
+    private func zoneName(_ airport: String) -> String {
+        guard let id = store.shown(airport), let tz = TimeZone(identifier: id) else { return airport }
+        let h = Double(tz.secondsFromGMT(for: flight.departure)) / 3600
+        let text = h == h.rounded() ? "\(Int(h))" : String(format: "%.1f", h)
+        return "\(airport) (UTC\(h >= 0 ? "+" : "")\(text))"
+    }
+
+    var body: some View {
+        let arrival = flight.arrival
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ZoneClock(date: flight.departure, zone: store.shown(flight.from), caption: zoneName(flight.from), dark: true)
+                Image(systemName: "airplane").font(.title2).foregroundStyle(Color.ccBlue)
+                ZoneClock(date: arrival ?? flight.departure, zone: store.shown(flight.to), caption: zoneName(flight.to), dark: false)
+            }
+            HStack {
+                Text("\(flight.from) \(Fmt.time(flight.departure, zone: store.shown(flight.from)))")
+                Spacer()
+                Text("\(flight.to) \(arrival.map { Fmt.time($0, zone: store.shown(flight.to)) } ?? "—")")
+            }
+            .font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk)
+            ZStack {
+                Rectangle().fill(Color.ccBlue.opacity(0.25)).frame(height: 2)
+                Image(systemName: "airplane").foregroundStyle(Color.ccBlue).padding(.horizontal, 6).background(Color.ccCard)
+            }
+            if let arrival {
+                Text("FT \(Fmt.span(Int(arrival.timeIntervalSince(flight.departure) / 60)))")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccMuted)
+            }
+            if !store.settings.displayUTC, let arrival {
+                Text("Base \(store.home): Dep \(Fmt.time(flight.departure, zone: store.homeZone)) · Arr \(Fmt.time(arrival, zone: store.homeZone))")
+                    .font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
+            }
+            Label {
+                if let n = nextAlarm {
+                    Text("Next Alarm \(Fmt.time(n.time, zone: n.zone)) (\(n.label))")
+                } else {
+                    Text("No upcoming alarm")
+                }
+            } icon: { Image(systemName: "bell") }
+            .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccInk)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color.ccBlue.opacity(0.12), in: Capsule())
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(LinearGradient(colors: [.ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Analog clock for one time zone, showing the given moment.
+struct ZoneClock: View {
+    let date: Date
+    let zone: String?
+    let caption: String
+    let dark: Bool
+
+    var body: some View {
+        var cal = Calendar(identifier: .gregorian)
+        let _ = cal.timeZone = TimeZone(identifier: zone ?? "UTC") ?? .gmt
+        let c = cal.dateComponents([.hour, .minute], from: date)
+        let hour = c.hour ?? 0, minute = c.minute ?? 0
+        let fg: Color = dark ? .white : Color(red: 0.07, green: 0.13, blue: 0.22)
+        return ZStack {
+            Canvas { ctx, size in
+                let ctr = CGPoint(x: size.width / 2, y: size.height / 2)
+                let r = min(size.width, size.height) / 2
+                func pt(_ a: Double, _ l: CGFloat) -> CGPoint { CGPoint(x: ctr.x + CGFloat(sin(a)) * l, y: ctr.y - CGFloat(cos(a)) * l) }
+                func line(_ a: CGPoint, _ b: CGPoint, _ w: CGFloat, _ col: Color) {
+                    var p = Path(); p.move(to: a); p.addLine(to: b)
+                    ctx.stroke(p, with: .color(col), style: StrokeStyle(lineWidth: w, lineCap: .round))
+                }
+                let rect = CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r)
+                ctx.fill(Path(ellipseIn: rect), with: .color(dark ? Color(red: 0.07, green: 0.13, blue: 0.25) : Color(white: 0.96)))
+                ctx.stroke(Path(ellipseIn: rect.insetBy(dx: 1, dy: 1)), with: .color(fg.opacity(0.3)), lineWidth: 2)
+                for i in 0..<60 {
+                    let a = Double(i) * .pi / 30, major = i % 5 == 0
+                    line(pt(a, r - (major ? 10 : 6)), pt(a, r - 4), major ? 1.8 : 0.8, fg.opacity(major ? 0.85 : 0.4))
+                }
+                for h in [12, 3, 6, 9] {
+                    ctx.draw(Text("\(h)").font(.system(size: 11, weight: .semibold)).foregroundColor(fg.opacity(0.9)),
+                             at: pt(Double(h) * .pi / 6, r - 20))
+                }
+                let ha = (Double(hour % 12) + Double(minute) / 60) * .pi / 6, ma = Double(minute) * .pi / 30
+                line(ctr, pt(ha, r * 0.45), 4.5, fg)
+                line(ctr, pt(ma, r * 0.68), 3, fg)
+                ctx.fill(Path(ellipseIn: CGRect(x: ctr.x - 3.5, y: ctr.y - 3.5, width: 7, height: 7)), with: .color(Color.ccBlue))
+            }
+            Text(caption).font(.system(size: 11, weight: .bold)).foregroundStyle(fg).multilineTextAlignment(.center)
+                .offset(y: 26)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityLabel("\(caption) \(String(format: "%02d:%02d", hour, minute))")
     }
 }
