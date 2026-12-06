@@ -30,11 +30,9 @@ struct FlightCrewCard: View {
                             Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccInk)
-                                Text(c.workType).font(.caption).foregroundStyle(Color.ccMuted)
-                            }
-                            .fixedSize()
+                            (Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
+                             + Text(c.workType.isEmpty ? "" : " (\(c.workType))").font(.caption).foregroundColor(Color.ccMuted))
+                                .fixedSize()
                         }
                     }
                 }

@@ -302,10 +302,11 @@ struct IFlightView: View {
                     .listSectionSpacing(14)
                     .contentMargins(.top, 4, for: .scrollContent)
                     .scrollContentBackground(.hidden)
-                    .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Flight, airport or crew")
                 }
             }
             .screenBackground()
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Flight, airport or crew")
+            .onChange(of: search) { _, new in if !new.isEmpty { mode = 1 } }
             .navigationTitle("iFlight crew sync")
             .toolbarTitleDisplayMode(.inline)
         .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
@@ -403,11 +404,9 @@ private struct IFlightCard: View {
                                 Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                VStack(alignment: .trailing, spacing: 0) {
-                                    Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccInk)
-                                    Text(c.workType + (c.role.isEmpty ? "" : " · \(c.role)")).font(.caption).foregroundStyle(Color.ccMuted)
-                                }
-                                .fixedSize()
+                                (Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
+                                 + Text(c.workType.isEmpty ? "" : " (\(c.workType))").font(.caption).foregroundColor(Color.ccMuted))
+                                    .fixedSize()
                             }
                         }
                     }
@@ -415,9 +414,15 @@ private struct IFlightCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(
-                LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard],
-                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background {
+                ZStack {
+                    Color.ccBlueSoft
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.ccCard)
+                        .padding(14)
+                        .blur(radius: 18)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
     }
 }
