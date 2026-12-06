@@ -16,6 +16,7 @@ struct RosterView: View {
     @State private var deleting: Flight?
     @State private var delaying: Flight?
     @State private var listing = false
+    @State private var showingStats = false
 
     struct EditTarget: Identifiable {
         let flight: Flight
@@ -70,7 +71,6 @@ struct RosterView: View {
                   }
                 }
                 ForEach(dayFlights) { f in flightSection(f) }
-                Section { FlightStatsSection(day: dayDate, dayFlights: dayFlights) } header: { Text("Flight statistics") }
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(14)
@@ -82,11 +82,15 @@ struct RosterView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingStats = true } label: { Label("Flight statistics", systemImage: "chart.bar.xaxis") }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { listing = true } label: { Label("All flights", systemImage: "list.bullet") }
                 }
                 AddRosterToolbar()
             }
             .sheet(isPresented: $listing) { RosterListSheet() }
+            .sheet(isPresented: $showingStats) { FlightStatsScreen(day: dayDate, dayFlights: dayFlights) }
             .onAppear { store.followUpcomingDay() }
             .onChange(of: store.flights) { _, _ in store.followUpcomingDay() }
             .sheet(item: $editing) { target in ReminderSheet(flight: target.flight, existing: target.alarm) }
@@ -176,11 +180,17 @@ struct RosterView: View {
 
     private func baseTime(_ d: Date) -> String { "\(store.home) \(Fmt.time(d, zone: store.homeZone))" }
 
+    private func sameBase(_ airport: String, _ d: Date) -> Bool {
+        Fmt.time(d, zone: store.homeZone) == Fmt.time(d, zone: store.zone(airport))
+    }
+
+    /// Base-station times, only where they differ from the airport's local time.
     private func baseLine(_ f: Flight) -> String? {
         guard !store.settings.displayUTC else { return nil }
-        var s = "Base · Dep \(baseTime(f.departure))"
-        if let a = f.arrival { s += " · Arr \(baseTime(a))" }
-        return s
+        var parts: [String] = []
+        if !sameBase(f.from, f.departure) { parts.append("Dep \(baseTime(f.departure))") }
+        if let a = f.arrival, !sameBase(f.to, a) { parts.append("Arr \(baseTime(a))") }
+        return parts.isEmpty ? nil : "Base · " + parts.joined(separator: " · ")
     }
 
     private func flightTimes(_ f: Flight) -> String {
@@ -369,38 +379,35 @@ struct RosterDualClockCard: View {
         guard let id = store.shown(airport), let tz = TimeZone(identifier: id) else { return airport }
         let h = Double(tz.secondsFromGMT(for: flight.departure)) / 3600
         let text = h == h.rounded() ? "\(Int(h))" : String(format: "%.1f", h)
-        return "\(airport) (UTC\(h >= 0 ? "+" : "")\(text))"
+        return "\(airport) · UTC\(h >= 0 ? "+" : "")\(text)"
+    }
+
+    private func clock(_ airport: String, _ date: Date, dark: Bool) -> some View {
+        VStack(spacing: 6) {
+            ZoneClock(date: date, zone: store.shown(airport), caption: "", dark: dark)
+            Text(zoneName(airport)).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk).lineLimit(1).minimumScaleFactor(0.8)
+            Text(Fmt.time(date, zone: store.shown(airport))).font(.title3.weight(.heavy).monospacedDigit()).foregroundStyle(Color.ccBlue)
+        }
     }
 
     var body: some View {
-        let arrival = flight.arrival
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                ZoneClock(date: flight.departure, zone: store.shown(flight.from), caption: zoneName(flight.from), dark: true)
-                Image(systemName: "airplane").font(.title2).foregroundStyle(Color.ccBlue)
-                ZoneClock(date: arrival ?? flight.departure, zone: store.shown(flight.to), caption: zoneName(flight.to), dark: false)
-            }
-            HStack {
-                Text("\(flight.from) \(Fmt.time(flight.departure, zone: store.shown(flight.from)))")
-                Spacer()
-                Text("\(flight.to) \(arrival.map { Fmt.time($0, zone: store.shown(flight.to)) } ?? "—")")
-            }
-            .font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk)
-            ZStack {
-                Rectangle().fill(Color.ccBlue.opacity(0.25)).frame(height: 2)
-                Image(systemName: "airplane").foregroundStyle(Color.ccBlue).padding(.horizontal, 6).background(Color.ccCard)
-            }
-            if let arrival {
-                Text("FT \(Fmt.span(Int(arrival.timeIntervalSince(flight.departure) / 60)))")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccMuted)
-            }
-            if !store.settings.displayUTC, let arrival {
-                Text("Base \(store.home): Dep \(Fmt.time(flight.departure, zone: store.homeZone)) · Arr \(Fmt.time(arrival, zone: store.homeZone))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
+            HStack(alignment: .top, spacing: 10) {
+                clock(flight.from, flight.departure, dark: true)
+                VStack(spacing: 4) {
+                    Image(systemName: "airplane").font(.title2).foregroundStyle(Color.ccBlue)
+                    if let arrival = flight.arrival {
+                        Text("FT \(Fmt.span(Int(arrival.timeIntervalSince(flight.departure) / 60)))")
+                            .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.75))
+                            .lineLimit(1).fixedSize()
+                    }
+                }
+                .padding(.top, 52)
+                clock(flight.to, flight.arrival ?? flight.departure, dark: false)
             }
             Label {
                 if let n = nextAlarm {
-                    Text("Next Alarm \(Fmt.time(n.time, zone: n.zone)) (\(n.label))")
+                    Text("Next Alarm \(Fmt.time(n.time, zone: n.zone)) · \(n.label)").lineLimit(1).minimumScaleFactor(0.8)
                 } else {
                     Text("No upcoming alarm")
                 }
@@ -454,8 +461,9 @@ struct ZoneClock: View {
                 line(ctr, pt(ma, r * 0.68), 3, fg)
                 ctx.fill(Path(ellipseIn: CGRect(x: ctr.x - 3.5, y: ctr.y - 3.5, width: 7, height: 7)), with: .color(Color.ccBlue))
             }
-            Text(caption).font(.system(size: 11, weight: .bold)).foregroundStyle(fg).multilineTextAlignment(.center)
-                .offset(y: 26)
+            if !caption.isEmpty {
+                Text(caption).font(.system(size: 11, weight: .bold)).foregroundStyle(fg).multilineTextAlignment(.center).offset(y: 26)
+            }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel("\(caption) \(String(format: "%02d:%02d", hour, minute))")

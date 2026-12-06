@@ -22,10 +22,14 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Picker(selection: Binding(get: { store.settings.appearance }, set: { v in update { $0.appearance = v } })) {
-                        ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                    LabeledContent {
+                        Text(AlarmEngine.authorized ? "Allowed" : (AlarmEngine.undetermined ? "Not requested yet" : "Not allowed"))
+                            .foregroundStyle(AlarmEngine.authorized ? Color.ccMint : .orange)
                     } label: {
-                        Label("Appearance", systemImage: "moon")
+                        Label("System alarms", systemImage: "alarm")
+                    }
+                    if !AlarmEngine.authorized {
+                        Button("Retry alarm scheduling") { Task { await store.retryScheduling() } }.disabled(store.busy)
                     }
                     Button { choosingSound = true } label: {
                         LabeledContent {
@@ -35,62 +39,13 @@ struct SettingsView: View {
                         }
                     }
                     Toggle(isOn: Binding(get: { store.settings.liveActivity }, set: { v in update { $0.liveActivity = v } })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Live Activity")
-                            Text("Show the next alarm on the Lock Screen").font(.caption).foregroundStyle(Color.ccMuted)
-                        }
+                        Label("Live Activity", systemImage: "lock.iphone")
                     }
                 } header: {
-                    Text("Appearance & sound")
+                    Text("Alarms")
                 } footer: {
                     if let message = store.surfaceError { Text(message).foregroundStyle(.orange) }
-                }
-                .plainRow()
-
-                Section {
-                    Toggle(isOn: Binding(get: { store.settings.displayUTC }, set: { v in update { $0.displayUTC = v } })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Show times in UTC")
-                            Text("Flight and reminder times use Z instead of airport-local time").font(.caption).foregroundStyle(Color.ccMuted)
-                        }
-                    }
-                } header: {
-                    Text("Duty display")
-                }
-                .plainRow()
-
-                Section {
-                    Stepper(value: Binding(get: { store.settings.reportMinutes }, set: { v in update { $0.reportMinutes = v } }),
-                            in: 0...300, step: 5) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Show-up time")
-                            Text(store.settings.reportMinutes == 0 ? "Off" : "\(Fmt.short(store.settings.reportMinutes)) before departure")
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        ForEach([60, 75, 90, 120], id: \.self) { m in
-                            Button(Fmt.short(m)) { update { $0.reportMinutes = m } }
-                                .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                                .tint(store.settings.reportMinutes == m ? Color.ccBlue : Color.ccMuted)
-                                .frame(minHeight: 44)
-                        }
-                    }
-                } header: {
-                    Text("Show-up")
-                } footer: {
-                    Text("Show-up (report) time and FDP to arrival appear on the Briefing card. Check your operator's limits; this is not an official calculation.")
-                }
-                .plainRow()
-
-                Section {
-                    LabeledContent("System alarms") {
-                        Text(AlarmEngine.authorized ? "Allowed" : (AlarmEngine.undetermined ? "Not requested yet" : "Not allowed"))
-                            .foregroundStyle(AlarmEngine.authorized ? Color.ccMint : .orange)
-                    }
-                    Button("Retry alarm scheduling") { Task { await store.retryScheduling() } }.disabled(store.busy)
-                } header: {
-                    Text("Alarm permission")
+                    else { Text("Live Activity shows the next alarm on the Lock Screen and in the Dynamic Island.") }
                 }
                 .plainRow()
 
@@ -104,10 +59,58 @@ struct SettingsView: View {
                 }
                 .plainRow()
 
+                Section {
+                    Stepper(value: Binding(get: { store.settings.reportMinutes }, set: { v in update { $0.reportMinutes = v } }),
+                            in: 0...300, step: 5) {
+                        LabeledContent {
+                            Text(store.settings.reportMinutes == 0 ? "Off" : Fmt.short(store.settings.reportMinutes))
+                                .font(.body.monospacedDigit()).foregroundStyle(Color.ccBlue)
+                        } label: {
+                            Label("Show-up before departure", systemImage: "person.badge.clock")
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        ForEach([60, 75, 90, 120], id: \.self) { m in
+                            let on = store.settings.reportMinutes == m
+                            Button { update { $0.reportMinutes = m } } label: {
+                                Text("\(m)m").font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
+                                    .background(on ? Color.ccBlue : Color.ccBlue.opacity(0.12), in: Capsule())
+                                    .foregroundStyle(on ? Color.white : Color.ccBlue)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    Toggle(isOn: Binding(get: { store.settings.displayUTC }, set: { v in update { $0.displayUTC = v } })) {
+                        Label("Show times in UTC", systemImage: "globe")
+                    }
+                } header: {
+                    Text("Flight duty")
+                } footer: {
+                    Text("Show-up (report) time and FDP appear on the Briefing card. UTC shows Z times instead of airport-local time. Check your operator's limits; this is not an official calculation.")
+                }
+                .plainRow()
+
                 ForEach(PresetGroup.allCases) { group in presetSection(group) }
 
                 Section {
-                    NavigationLink("City photo credits") { PhotoCreditsView() }
+                    Picker(selection: Binding(get: { store.settings.appearance }, set: { v in update { $0.appearance = v } })) {
+                        ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
+                    } label: {
+                        Label("Appearance", systemImage: "moon")
+                    }
+                } header: {
+                    Text("Display")
+                }
+                .plainRow()
+
+                Section {
+                    NavigationLink { IFlightView(embedded: true) } label: { Label("iFlight crew sync", systemImage: "person.3") }
+                } header: {
+                    Text("Crew data")
+                } footer: {
+                    Text("Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card.")
                 }
                 .plainRow()
 
@@ -153,14 +156,16 @@ struct SettingsView: View {
                 .plainRow()
 
                 Section {
+                    NavigationLink { PhotoCreditsView() } label: { Label("City photo credits", systemImage: "photo") }
                     Link(destination: URL(string: "https://outinletter.github.io/crewclock/privacy.html")!) {
                         Label("Privacy policy", systemImage: "arrow.up.right.square")
                     }
                     Link(destination: URL(string: "https://outinletter.github.io/crewclock/support.html")!) {
                         Label("Support", systemImage: "arrow.up.right.square")
                     }
+                    LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                 } header: {
-                    Text("Privacy & support")
+                    Text("About")
                 } footer: {
                     Text("Schedules and preparation notes stay on this device. Roster files and images are read on the device only.\n\nPersonal organization only. Use your airline’s official procedures and roster.")
                 }

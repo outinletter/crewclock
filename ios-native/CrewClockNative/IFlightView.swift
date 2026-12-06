@@ -47,8 +47,13 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     @ObservationIgnored private var autoSynced = false
     @ObservationIgnored lazy var webView: WKWebView = makeWebView()
 
-    private static var fileURL: URL {
+    nonisolated private static var fileURL: URL {
         URL.applicationSupportDirectory.appending(path: "iflight-cache.json")
+    }
+
+    nonisolated static func loadCache() -> IFlightCache {
+        guard let data = try? Data(contentsOf: fileURL), let saved = try? decoder.decode(IFlightCache.self, from: data) else { return IFlightCache() }
+        return saved
     }
 
     override init() {
@@ -57,7 +62,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
            let saved = try? Self.decoder.decode(IFlightCache.self, from: data) { cache = saved }
     }
 
-    private static let decoder: JSONDecoder = { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }()
+    nonisolated private static let decoder: JSONDecoder = { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }()
     private static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
 
     private func save() {
@@ -232,6 +237,7 @@ private struct PortalWebView: UIViewRepresentable {
 }
 
 struct IFlightView: View {
+    var embedded = false
     @State private var model = IFlightModel()
     @State private var mode = 1
     @State private var search = ""
@@ -256,7 +262,10 @@ struct IFlightView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if embedded { content } else { NavigationStack { content } }
+    }
+
+    private var content: some View {
             VStack(spacing: 0) {
                 Picker("", selection: $mode) {
                     Text("Sign in").tag(0)
@@ -297,9 +306,8 @@ struct IFlightView: View {
                 }
             }
             .screenBackground()
-            .navigationTitle("iFlight")
-            .toolbarTitleDisplayMode(.inlineLarge)
-        }
+            .navigationTitle("iFlight crew sync")
+            .toolbarTitleDisplayMode(.inline)
         .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
     }
 }

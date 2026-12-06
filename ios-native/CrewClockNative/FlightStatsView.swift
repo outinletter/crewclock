@@ -230,8 +230,8 @@ struct FlightStatsSection: View {
                     Text("\(s.blockText) · \(s.km.formatted()) km").font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
                 }
             }
-            row("Block time this month", month.blockText, "\(month.flights) flights")
-            row("Block time this year", year.blockText, "\(year.flights) flights")
+            if period != 0 { row("This month", month.blockText, "\(month.flights) flights") }
+            if period != 1 { row("This year", year.blockText, "\(year.flights) flights") }
         }
         .foregroundStyle(Color.ccInk)
         .padding(16)
@@ -246,5 +246,22 @@ struct FlightStatsSection: View {
             Text(value).font(.headline.monospacedDigit())
             Text(detail).font(.caption).foregroundStyle(Color.ccMuted)
         }
+    }
+}
+
+/// Statistics as its own screen (opened from the Roster toolbar).
+struct FlightStatsScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    let day: Date
+    let dayFlights: [Flight]
+    var body: some View {
+        NavigationStack {
+            List { FlightStatsSection(day: day, dayFlights: dayFlights) }
+                .listStyle(.insetGrouped).scrollContentBackground(.hidden).screenBackground()
+                .navigationTitle("Flight statistics")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDragIndicator(.visible)
     }
 }

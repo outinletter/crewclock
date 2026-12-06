@@ -54,7 +54,8 @@ struct BriefingView: View {
                 flightPicker(f).cardRow()
                 hero(f).cardRow()
                 DutyRibbonView(ribbon: store.dutyRibbon(f)).cardRow()
-                zones(f).cardRow()
+                localNow(f).cardRow()
+                FlightCrewCard(flight: f).cardRow()
             }
             Section {
                 ForEach(steps) { a in stepRow(a, f, isNext: a.id == next?.id) }
@@ -161,11 +162,12 @@ struct BriefingView: View {
                     if let arrival = f.arrival {
                         Text("\(Fmt.span(Int(arrival.timeIntervalSince(f.departure) / 60))) block")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.75))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
                 .padding(.top, 12).padding(.horizontal, 8)
                 airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing,
-                        note: store.suffix == "L" ? "LT" : "UTC", base: f.arrival.map { baseText($0, f) })
+                        note: store.suffix == "L" ? "LT" : "UTC", base: f.arrival.flatMap { baseText($0, f) })
             }
             let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
                 .map { CrewTimelineStop(label: $0.label, date: $0.time) }
@@ -186,14 +188,16 @@ struct BriefingView: View {
         if let next = store.flightAlarms(f).first(where: { $0.active && $0.time > Date() }) {
             let status = store.status(next)
             let ok = status == "Scheduled"
+            if !ok {
             HStack(spacing: 6) {
                 Image(systemName: ok ? "alarm.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(ok ? Color.ccMint : Color.orange)
                 Text("Next alarm \(Fmt.time(next.time, zone: store.shown(f.from))) (\(store.suffix)) · \(next.label)")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                Text(ok ? "Scheduled" : status).font(.caption.weight(.semibold))
-                    .foregroundStyle(ok ? Color.ccMint : Color.orange).lineLimit(1)
+                Text(status).font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.orange).lineLimit(1)
+            }
             }
         } else {
             Label("No upcoming alarm for this flight", systemImage: "alarm")
@@ -222,13 +226,15 @@ struct BriefingView: View {
             }
             if let base {
                 Text(base).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.8))
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
 
     /// Arrival time at the base (home airport) zone, with a day offset against the arrival airport's date.
-    private func baseText(_ arrival: Date, _ f: Flight) -> String {
+    private func baseText(_ arrival: Date, _ f: Flight) -> String? {
         let z = store.homeZone
+        if store.settings.displayUTC || Fmt.time(arrival, zone: z) == Fmt.time(arrival, zone: store.shown(f.to)) { return nil }
         let localYMD = Fmt.ymd(arrival, zone: store.shown(f.to) ?? "UTC"), baseYMD = Fmt.ymd(arrival, zone: z)
         let diff = ((Fmt.date(ymd: baseYMD) ?? .distantPast).timeIntervalSince(Fmt.date(ymd: localYMD) ?? .distantPast)) / 86400
         let offset = diff == 0 ? "" : (diff > 0 ? " (+\(Int(diff)))" : " (\(Int(diff)))")
@@ -242,22 +248,12 @@ struct BriefingView: View {
         return days > 0 ? "in \(days)d \(hours)h" : "in \(hours)h \(minutes)m"
     }
 
-    private func zones(_ f: Flight) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel("Departure time across zones")
-                HStack(spacing: 8) {
-                    tile(f.from, Fmt.time(f.departure, zone: store.zone(f.from)) + " (L)", highlight: true)
-                    tile("\(store.home) home", Fmt.time(f.departure, zone: store.homeZone) + " (L)", highlight: false)
-                    tile("UTC", Fmt.time(f.departure, zone: "UTC") + " (Z)", highlight: false)
-                }
-                TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text("\(f.to) local time now \(Fmt.time(ctx.date, zone: store.zone(f.to))) · \(Fmt.badge(ctx.date, zone: store.zone(f.to)))")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Color.ccInk)
-                }
-                Text("Same departure instant across the displayed time zones. Flight reminders stay on \(f.from) local time when you travel.")
-                    .font(.caption).foregroundStyle(Color.ccMuted)
-            }
+    private func localNow(_ f: Flight) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            Label("\(f.to) local time now \(Fmt.time(ctx.date, zone: store.zone(f.to))) · \(Fmt.badge(ctx.date, zone: store.zone(f.to)))",
+                  systemImage: "clock")
+                .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.8))
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
         }
     }
 
@@ -343,7 +339,7 @@ struct DutyRibbonView: View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(ribbon.blockMinutes.map { "Block \(Fmt.span($0))" } ?? "Block time unknown")
+                    Text("Time zones")
                         .font(.headline).foregroundStyle(Color.ccInk)
                     Spacer()
                     if let wocl = ribbon.woclFlightMinutes {

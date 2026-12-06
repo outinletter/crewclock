@@ -22,12 +22,14 @@ _최초 생성: 2026-11-26 (자동 수집 정보 기반)_
 - [ ] 확인되면 스케줄을 Store의 Flight로 가져오기 연결 (`Store.swift`, `ImportFlow.swift`)
 
 ## 주의사항 / 결정된 사항
-- Settings는 5번째 탭이다(톱니 시트에서 되돌림). 탭 값: 0 Briefing, 1 Roster, 2 Alarms, 3 iFlight, 4 Settings(탭).
+- Settings는 5번째 탭이다(톱니 시트에서 되돌림). 탭 값: 0 Briefing, 1 Roster, 2 Alarms, 4 Settings(탭). iFlight는 탭이 아니라 Settings 안 항목.
 - iFlight 연동은 비공개 내부 API 사용. 연락처는 표시·저장하지 않음. App Store 빌드에 넣기 전 사내 규정·심사 검토 필요.
 
 ## 최근 세션 로그
 - 2026-11-28 — iFlight 카드 그라데이션, 다가오는 비행 위·지난 비행 흐리게 아래로 정렬, 기기 설치 / 화면 확인 남음
 <!-- 최신이 위로. 형식: YYYY-MM-DD — 한 일 / 남은 일 -->
+- 2026-12-07 — 설정 화면 섹션 재배치(Alarms·Home bases·Flight duty·…·About), 1.0.8(108) TestFlight 업로드 / 기기 확인 필요(Roster·Briefing 정리, iFlight→Settings, 통계 시트)
+- 2026-12-07 — UI 중복 정리: Roster 시계 카드 단순화, Briefing 카드 병합(zones 카드·Next alarm 줄 제거), iFlight 탭 제거→Settings 항목+Briefing 편조 카드, 통계는 Roster 툴바 시트, 레스트 고급 설정 접기 / 기기 확인·업로드 안 함
 - 2026-12-06 — 레스트 계획에 서비스 간격·크루 그룹(A/B/C) 추가, Live Activity 리마인더 레이아웃(줄어드는 바), 쇼업 섹션 분리, 1.0.8(107) TestFlight 업로드 / 기기 확인 필요(레스트 UI·Live Activity·위젯)
 - 2026-12-06 — Settings를 5번째 탭으로 복귀(탭 값 4), 대비·Dynamic Type 개선, 시차 바 눈금 정렬, 지도 베이스 중심, 큰 위젯을 별도 'CrewClock flight card'로 분리, 1.0.8(106) TestFlight 업로드 / 기기에서 위젯 갤러리·화면 확인 필요
 - 2026-12-06 — 쇼업 설정명·반복 횟수·Roster 듀얼 클럭·4x4(systemLarge) 위젯(도시 사진 미번들, 그라데이션 대체)·1.0.8(105) TestFlight 업로드 / 도시 사진 58장 번들(Commons, CityImages/CREDITS.txt), iFlight 탭 디자인 통일 / 기기 확인·재업로드 필요

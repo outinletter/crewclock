@@ -275,9 +275,11 @@ struct RestPlannerCard: View {
         }
         segments("Rest periods", values: Array(2...4), selection: cfg.periods) { v in set(f) { $0.periods = v } }
         segments("My rest", values: Array(1...cfg.periods), selection: cfg.mine + 1) { v in set(f) { $0.mine = v - 1 } }
+        DisclosureGroup("Advanced") {
+            VStack(spacing: 10) {
         stepper("Start after departure", cfg.after, range: 0...180) { v in set(f) { $0.after = v } }
         stepper("End before arrival", cfg.before, range: 0...180) { v in set(f) { $0.before = v } }
-        stepper("Service gap between rests", cfg.service, range: 0...60) { v in set(f) { $0.service = v } }
+        stepper("Service gap", cfg.service, range: 0...60) { v in set(f) { $0.service = v } }
         HStack {
             Text("Crew rest group").foregroundStyle(Color.ccInk)
             Spacer()
@@ -287,6 +289,10 @@ struct RestPlannerCard: View {
             .pickerStyle(.segmented).frame(maxWidth: 200)
         }
         stepper("Departure delay", cfg.delay, range: -60...600, signed: true) { v in set(f) { $0.delay = v } }
+            }
+            .padding(.top, 6)
+        }
+        .foregroundStyle(Color.ccInk)
         Toggle("Alarm at every changeover", isOn: Binding(get: { cfg.all }, set: { v in set(f) { $0.all = v } }))
             .foregroundStyle(Color.ccInk)
         if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
