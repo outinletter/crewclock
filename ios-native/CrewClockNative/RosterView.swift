@@ -207,7 +207,7 @@ struct RosterView: View {
             HStack(spacing: 10) {
                 Text(Fmt.time(a.time, zone: store.shown(f.from)) + " (\(store.suffix))")
                     .font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
-                Text(a.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
+                Text(L(a.label)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
                 Spacer()
                 if !store.settings.displayUTC {
                     Text(baseTime(a.time)).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
@@ -216,7 +216,7 @@ struct RosterView: View {
                 if !["Scheduled", "Done"].contains(status) {
                     Image(systemName: status == "Paused" ? "pause.circle" : "info.circle")
                         .foregroundStyle(status == "Paused" ? Color.ccMuted : Color.orange)
-                        .accessibilityLabel(status)
+                        .accessibilityLabel(L(status))
                 }
             }
             .opacity(passed ? 0.4 : 1)
@@ -254,7 +254,7 @@ struct RosterClockCard: View {
                             .font(.largeTitle.weight(.heavy).monospacedDigit())
                             .foregroundStyle(next == nil ? Color.ccMuted : Color.ccInk)
                             .minimumScaleFactor(0.7).lineLimit(1)
-                        Text(shown.label).font(.subheadline).foregroundStyle(Color.ccMuted).lineLimit(1)
+                        Text(L(shown.label)).font(.subheadline).foregroundStyle(Color.ccMuted).lineLimit(1)
                         sequence(next: next, now: ctx.date)
                     } else {
                         Text("No flight alarms on this day").font(.subheadline).foregroundStyle(Color.ccMuted)
@@ -275,8 +275,8 @@ struct RosterClockCard: View {
     }
 
     private func title(_ next: DayAlarm?) -> String {
-        guard let next else { return alarms.isEmpty ? "Alarms" : "All alarms passed" }
-        return next.id == alarms.first?.id ? "First alarm" : "Next alarm"
+        guard let next else { return alarms.isEmpty ? L("Alarms") : L("All alarms passed") }
+        return next.id == alarms.first?.id ? L("First alarm") : L("Next alarm")
     }
 
     private func sequence(next: DayAlarm?, now: Date) -> some View {
@@ -407,7 +407,7 @@ struct RosterDualClockCard: View {
             }
             Label {
                 if let n = nextAlarm {
-                    Text("Next Alarm \(Fmt.time(n.time, zone: n.zone)) · \(n.label)").lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Next Alarm \(Fmt.time(n.time, zone: n.zone)) · \(L(n.label))").lineLimit(1).minimumScaleFactor(0.8)
                 } else {
                     Text("No upcoming alarm")
                 }

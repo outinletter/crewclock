@@ -7,59 +7,59 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		013397F6D53653460136388A /* CityImages in Resources */ = {isa = PBXBuildFile; fileRef = 8E740AA69131FCE4EE6DF0CA /* CityImages */; };
-		09BD5C9B406AC907DB9C5F47 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FE42B44961C81E9979266355 /* PrivacyInfo.xcprivacy */; };
-		1400DCA556AFD707FBC3276E /* FlightStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B35233EEA580C3F9A1BCB6 /* FlightStatsView.swift */; };
-		149BD0CC3D0C8F2C8597A5B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 177512780E581B6693F8DC26 /* Assets.xcassets */; };
-		16E1B95E31107657989921B3 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B5C7ACC33FDC23A6595A5B /* Models.swift */; };
-		18147CF717994C3FC0701591 /* CrewClockWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A91DDA26446DEF19017C9FBC /* CrewClockWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		2110929B0F1F02445A39E190 /* CityImages in Resources */ = {isa = PBXBuildFile; fileRef = BACFB80786654CC9042426C2 /* CityImages */; };
-		2140789327E9811C26C09043 /* RosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9D6C9207A9FBE2FA3B258B /* RosterView.swift */; };
-		3B19F5718A210F6378A7A808 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCE567A3F87BBA82193290AC /* Foundation.framework */; };
-		5A0023D213E8C66B03C327AA /* BriefingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7696DA860BF8B281ACC9C5F /* BriefingView.swift */; };
-		5AD1AE21EF8D9878AD0CCF26 /* RosterParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77DAD9D3EB08A60D4BED84BF /* RosterParser.swift */; };
-		65EED652A557DE1833FDAA03 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCE567A3F87BBA82193290AC /* Foundation.framework */; };
-		65FE298A8CFECAE02BC51F00 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB90AACEF3F36F7A4605B00 /* Theme.swift */; };
-		668AAB3A850F49F6D32D3D49 /* ko.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 8D9770238A9680A696461E0A /* ko.lproj */; };
-		6EC9B1EBEFE2E427B93D125B /* airport_cities.json in Resources */ = {isa = PBXBuildFile; fileRef = 18154817B90DCBFE419E512F /* airport_cities.json */; };
-		76DC0DCDB2636AD7DBCC5E6F /* AlarmsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 301CF17272678EB6B9A3C613 /* AlarmsView.swift */; };
-		78561F0FF662E963956E58EB /* ImportFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0E8A0CF511D7EF73560FC1 /* ImportFlow.swift */; };
-		79575E0DB18FF99E66BAD460 /* en.lproj in Resources */ = {isa = PBXBuildFile; fileRef = E1ED932D99D7E557C66DB550 /* en.lproj */; };
-		88B2D690CF4E20E7129D3768 /* IFlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81C8775030D51C845E1148EB /* IFlightView.swift */; };
-		932EB1F9CEE75C974D5A29A2 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746CF5D8F90D1E9B14F52637 /* Components.swift */; };
-		93D103172415616C6BFB2E25 /* airport_timezones.json in Resources */ = {isa = PBXBuildFile; fileRef = B9DA0ECBA4E799F4BDC5780C /* airport_timezones.json */; };
-		9664D819ACF5E65CB0CC31B3 /* CrewClockWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457853DFEEAF516B8A01E4E1 /* CrewClockWidgets.swift */; };
-		990A9B365018BAEE1E183F6E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AEF149B5E53295AE82C095 /* SettingsView.swift */; };
-		A6B520FDC27C52CE802B409C /* airport_coords.json in Resources */ = {isa = PBXBuildFile; fileRef = D48419D512466BF59E47DAF7 /* airport_coords.json */; };
-		B43E086CEED38B4CB1FC360F /* CrewClockApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC98FCC19591806E9A97DF9 /* CrewClockApp.swift */; };
-		C494B675BBEF783C8297193B /* CrewSurfaceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B0BE1671B3FF77E0FB585A /* CrewSurfaceModels.swift */; };
-		CCC42E358297C805B6B8C9B3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8D3F3C04DFEB8301BEE75DF0 /* PrivacyInfo.xcprivacy */; };
-		D12EB14515407781713E9596 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2184842259DCE1962010B989 /* Assets.xcassets */; };
-		D88AB8DAC879A9BE48668449 /* AlarmEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE052B0806A68A6FF6D27BFE /* AlarmEngine.swift */; };
-		D93510B754079E660E414C36 /* FlightCrewCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D7AAA6D0B3620B9B1AAC0B1 /* FlightCrewCard.swift */; };
-		E27606AB676E63FCBB103E88 /* city_photo_credits.txt in Resources */ = {isa = PBXBuildFile; fileRef = F30CD856494C25D3E96E9841 /* city_photo_credits.txt */; };
-		EF6B2CA51D27D0F557B86BCA /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC637E33FE382134F5A2ED89 /* Store.swift */; };
-		F0A0FEC70704495694C839D2 /* CrewSurfaceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B0BE1671B3FF77E0FB585A /* CrewSurfaceModels.swift */; };
+		0196CC5AE89FBF994594ED54 /* CrewSurfaceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC6A99FC26AC79B7DAF969B /* CrewSurfaceModels.swift */; };
+		029C78C7C553167FE789D29E /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5883CD2BE25AC8F971E6F830 /* Store.swift */; };
+		0EB84BF896C0DCB6390AA6C3 /* RosterParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 637837DCED2BBD470BEFEBB9 /* RosterParser.swift */; };
+		184F3D1F3DF2FDD096F1AB50 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B4502F65A2E7DA045FF16F66 /* Foundation.framework */; };
+		1B17399A6236CDED2E243A6E /* FlightCrewCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C869C6C600D2338863D02833 /* FlightCrewCard.swift */; };
+		1DAED78D8390E95BECC3FA2B /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F162C085CAD1137766582605 /* Components.swift */; };
+		21B3ACFA368B9DED69406C26 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B4502F65A2E7DA045FF16F66 /* Foundation.framework */; };
+		23BFAD0EE7F8EBB82BCD5AAA /* IFlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5FB4088ADDA587950C4C49 /* IFlightView.swift */; };
+		2951171C1B2F5788537CE459 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5147F2B4E18CB3D4FF676180 /* Models.swift */; };
+		435620AFB9C225CFDDBFF9CF /* airport_coords.json in Resources */ = {isa = PBXBuildFile; fileRef = 02AC67F2832DE5473BD79E80 /* airport_coords.json */; };
+		5065DF1D3DDF64139963573B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C1326741B6756184DBDF1722 /* Assets.xcassets */; };
+		55893CEC260B71B1A946D9F8 /* city_photo_credits.txt in Resources */ = {isa = PBXBuildFile; fileRef = 75CF14C43D65C150B9BDE735 /* city_photo_credits.txt */; };
+		5C189976B981A6D99E4A0BDA /* ko.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 6CD1F7FF426476ABE4E209C7 /* ko.lproj */; };
+		889806E1B18979DBB9F0B7A8 /* ImportFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1E7D731B42D38EFF5072C2 /* ImportFlow.swift */; };
+		94B552DC6C652DE74067E5BB /* CityImages in Resources */ = {isa = PBXBuildFile; fileRef = 7004A2FDF79D852DF388EACB /* CityImages */; };
+		960FD87E378CACEF586D009C /* CrewSurfaceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC6A99FC26AC79B7DAF969B /* CrewSurfaceModels.swift */; };
+		96863E62AA817A231C341D36 /* AlarmEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4EC269D615B750EDA73C117 /* AlarmEngine.swift */; };
+		9B336BF7DA1C09D9D544FDAC /* AlarmsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23208CA0874C560AF584F951 /* AlarmsView.swift */; };
+		A71758A68D5140CA3C1F7014 /* en.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 4D977B6E6399D42F37DBC3EA /* en.lproj */; };
+		A76499AD54C30E824791A6B3 /* airport_cities.json in Resources */ = {isa = PBXBuildFile; fileRef = D713F6CBBDA5274AC1ECE717 /* airport_cities.json */; };
+		AAAA39A22CC036514A0FBE1C /* CrewClockWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9025734E3C77A89779E107 /* CrewClockWidgets.swift */; };
+		B0795509DA3B9175DF843F83 /* airport_timezones.json in Resources */ = {isa = PBXBuildFile; fileRef = F7E968B3813970FE2CFF06B4 /* airport_timezones.json */; };
+		B364C41CFC6AB51013E6B8A6 /* CrewClockApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB258CF63A5BA0FA6D11323F /* CrewClockApp.swift */; };
+		BC9FC09BC3C487744C464A1E /* FlightStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACFC51A062FD2E953C7C4B48 /* FlightStatsView.swift */; };
+		CB49D38249225586526620E7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 984DC1A8D738ADD5CA501675 /* PrivacyInfo.xcprivacy */; };
+		DBDE3C7339BB1DE1BB0DF160 /* CityImages in Resources */ = {isa = PBXBuildFile; fileRef = 634DF03FE917BE7B01A47E2B /* CityImages */; };
+		E141EFDDDCDD5B358B694374 /* BriefingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE29000A01B317CA222878C1 /* BriefingView.swift */; };
+		E68471DC212B20FC189ACCC6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B567C7EAA081BFEA9A89931D /* SettingsView.swift */; };
+		EA1DBB646E7E1742C5D60D6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5A9B367F53554D84ED79DAC6 /* Assets.xcassets */; };
+		EB57A3BAF9A4F8444A3A7EF3 /* RosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58094A2B6EC40CDF07394477 /* RosterView.swift */; };
+		EE5C3851437314608FD19D8F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92566C580977CAF0E25A9CEB /* Theme.swift */; };
+		EF17B7D5A2A351B3D5D22446 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7A0D26D5C767A4F7672EAF3F /* PrivacyInfo.xcprivacy */; };
+		FE919332799A1E9430B69595 /* CrewClockWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2E1A00773D2254FC1C04FA2F /* CrewClockWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		6DD8EEB42D541FA1B74586EC /* PBXContainerItemProxy */ = {
+		4CC79B484BEB9740ECF6821E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 133F57DD2A75B319A876CC98 /* Project object */;
+			containerPortal = 5B6EE19252ECF8EE97D50676 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 0881A4A8DC3CB982E089299F;
+			remoteGlobalIDString = A7152E43A1AD4CB9167886BA;
 			remoteInfo = CrewClockWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		356AA7F485B50B7875905D61 /* Embed Foundation Extensions */ = {
+		CA9075506BD5555E3F9DE0FD /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				18147CF717994C3FC0701591 /* CrewClockWidgets.appex in Embed Foundation Extensions */,
+				FE919332799A1E9430B69595 /* CrewClockWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -67,154 +67,173 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		02B35233EEA580C3F9A1BCB6 /* FlightStatsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlightStatsView.swift; sourceTree = "<group>"; };
-		177512780E581B6693F8DC26 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		18154817B90DCBFE419E512F /* airport_cities.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_cities.json; path = Resources/airport_cities.json; sourceTree = "<group>"; };
-		2184842259DCE1962010B989 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		2421229F6EB16A8457B28369 /* CrewClockNative.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CrewClockNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		301CF17272678EB6B9A3C613 /* AlarmsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlarmsView.swift; sourceTree = "<group>"; };
-		32DF252338EB4BFF8DF40B59 /* CrewClock.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = CrewClock.entitlements; sourceTree = "<group>"; };
-		457853DFEEAF516B8A01E4E1 /* CrewClockWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrewClockWidgets.swift; sourceTree = "<group>"; };
-		4D7AAA6D0B3620B9B1AAC0B1 /* FlightCrewCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlightCrewCard.swift; sourceTree = "<group>"; };
-		4EB90AACEF3F36F7A4605B00 /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		5C0E8A0CF511D7EF73560FC1 /* ImportFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImportFlow.swift; sourceTree = "<group>"; };
-		6CC98FCC19591806E9A97DF9 /* CrewClockApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrewClockApp.swift; sourceTree = "<group>"; };
-		746CF5D8F90D1E9B14F52637 /* Components.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
-		77DAD9D3EB08A60D4BED84BF /* RosterParser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RosterParser.swift; sourceTree = "<group>"; };
-		7B9D6C9207A9FBE2FA3B258B /* RosterView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RosterView.swift; sourceTree = "<group>"; };
-		81C8775030D51C845E1148EB /* IFlightView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IFlightView.swift; sourceTree = "<group>"; };
-		8D3F3C04DFEB8301BEE75DF0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		8D9770238A9680A696461E0A /* ko.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = ko.lproj; path = Resources/ko.lproj; sourceTree = "<group>"; };
-		8E740AA69131FCE4EE6DF0CA /* CityImages */ = {isa = PBXFileReference; includeInIndex = 1; path = CityImages; sourceTree = "<group>"; };
-		A91DDA26446DEF19017C9FBC /* CrewClockWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CrewClockWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		B9DA0ECBA4E799F4BDC5780C /* airport_timezones.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_timezones.json; path = Resources/airport_timezones.json; sourceTree = "<group>"; };
-		BACFB80786654CC9042426C2 /* CityImages */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = CityImages; path = CrewClockWidgets/CityImages; sourceTree = "<group>"; };
-		BCE567A3F87BBA82193290AC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		D01634C7DC68E3F527647453 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		D48419D512466BF59E47DAF7 /* airport_coords.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_coords.json; path = Resources/airport_coords.json; sourceTree = "<group>"; };
-		D9B5C7ACC33FDC23A6595A5B /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		E1AEF149B5E53295AE82C095 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		E1ED932D99D7E557C66DB550 /* en.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = en.lproj; path = Resources/en.lproj; sourceTree = "<group>"; };
-		E7696DA860BF8B281ACC9C5F /* BriefingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingView.swift; sourceTree = "<group>"; };
-		E8B0BE1671B3FF77E0FB585A /* CrewSurfaceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CrewSurfaceModels.swift; path = Shared/CrewSurfaceModels.swift; sourceTree = "<group>"; };
-		EC637E33FE382134F5A2ED89 /* Store.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
-		F30CD856494C25D3E96E9841 /* city_photo_credits.txt */ = {isa = PBXFileReference; includeInIndex = 1; name = city_photo_credits.txt; path = Resources/city_photo_credits.txt; sourceTree = "<group>"; };
-		FE052B0806A68A6FF6D27BFE /* AlarmEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlarmEngine.swift; sourceTree = "<group>"; };
-		FE42B44961C81E9979266355 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		02AC67F2832DE5473BD79E80 /* airport_coords.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_coords.json; path = Resources/airport_coords.json; sourceTree = "<group>"; };
+		1DC6A99FC26AC79B7DAF969B /* CrewSurfaceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CrewSurfaceModels.swift; path = Shared/CrewSurfaceModels.swift; sourceTree = "<group>"; };
+		23208CA0874C560AF584F951 /* AlarmsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlarmsView.swift; sourceTree = "<group>"; };
+		2E1A00773D2254FC1C04FA2F /* CrewClockWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CrewClockWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D977B6E6399D42F37DBC3EA /* en.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = en.lproj; path = Resources/en.lproj; sourceTree = "<group>"; };
+		5147F2B4E18CB3D4FF676180 /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		58094A2B6EC40CDF07394477 /* RosterView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RosterView.swift; sourceTree = "<group>"; };
+		5883CD2BE25AC8F971E6F830 /* Store.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		5A9B367F53554D84ED79DAC6 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		634DF03FE917BE7B01A47E2B /* CityImages */ = {isa = PBXFileReference; includeInIndex = 1; path = CityImages; sourceTree = "<group>"; };
+		637837DCED2BBD470BEFEBB9 /* RosterParser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RosterParser.swift; sourceTree = "<group>"; };
+		6CD1F7FF426476ABE4E209C7 /* ko.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = ko.lproj; path = Resources/ko.lproj; sourceTree = "<group>"; };
+		7004A2FDF79D852DF388EACB /* CityImages */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = CityImages; path = CrewClockWidgets/CityImages; sourceTree = "<group>"; };
+		7426186C07F74D6D8FD7D8D7 /* CrewClock.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = CrewClock.entitlements; sourceTree = "<group>"; };
+		75CF14C43D65C150B9BDE735 /* city_photo_credits.txt */ = {isa = PBXFileReference; includeInIndex = 1; name = city_photo_credits.txt; path = Resources/city_photo_credits.txt; sourceTree = "<group>"; };
+		7A0D26D5C767A4F7672EAF3F /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7C5FB4088ADDA587950C4C49 /* IFlightView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IFlightView.swift; sourceTree = "<group>"; };
+		92566C580977CAF0E25A9CEB /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		984DC1A8D738ADD5CA501675 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9A1E7D731B42D38EFF5072C2 /* ImportFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ImportFlow.swift; sourceTree = "<group>"; };
+		ACFC51A062FD2E953C7C4B48 /* FlightStatsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlightStatsView.swift; sourceTree = "<group>"; };
+		AE29000A01B317CA222878C1 /* BriefingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingView.swift; sourceTree = "<group>"; };
+		B4502F65A2E7DA045FF16F66 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		B567C7EAA081BFEA9A89931D /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B99A530EA3C03141D1682F95 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BA9025734E3C77A89779E107 /* CrewClockWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrewClockWidgets.swift; sourceTree = "<group>"; };
+		BE6E5B65231A3CA5D148AAE9 /* CrewClockNative.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CrewClockNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1326741B6756184DBDF1722 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C4EC269D615B750EDA73C117 /* AlarmEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlarmEngine.swift; sourceTree = "<group>"; };
+		C869C6C600D2338863D02833 /* FlightCrewCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlightCrewCard.swift; sourceTree = "<group>"; };
+		D713F6CBBDA5274AC1ECE717 /* airport_cities.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_cities.json; path = Resources/airport_cities.json; sourceTree = "<group>"; };
+		DB258CF63A5BA0FA6D11323F /* CrewClockApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrewClockApp.swift; sourceTree = "<group>"; };
+		F162C085CAD1137766582605 /* Components.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		F7E968B3813970FE2CFF06B4 /* airport_timezones.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_timezones.json; path = Resources/airport_timezones.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		2580733BD37EBC91A6268C22 /* Frameworks */ = {
+		1987DF1FC34B5AA81ABA281A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				65EED652A557DE1833FDAA03 /* Foundation.framework in Frameworks */,
+				21B3ACFA368B9DED69406C26 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DAB3041037F64D615D1F106F /* Frameworks */ = {
+		B038CD22F7BCFE4580DC5FEE /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3B19F5718A210F6378A7A808 /* Foundation.framework in Frameworks */,
+				184F3D1F3DF2FDD096F1AB50 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		33D001017D77DA475CCBC9D9 = {
+		18F190709B56F8D9B62CBA99 = {
 			isa = PBXGroup;
 			children = (
-				C1E003FC8D0645307A8803B3 /* Products */,
-				906EBE659153DA1CEE96A6E5 /* Frameworks */,
-				E8B0BE1671B3FF77E0FB585A /* CrewSurfaceModels.swift */,
-				AA2D97952C510D71F656C356 /* CrewClockNative */,
-				BACFB80786654CC9042426C2 /* CityImages */,
-				91FEDF3A0E2FCAA8F99D6068 /* CrewClockWidgets */,
+				5D38F815A4D2EB51F77A6458 /* Products */,
+				C38EF4857D4D2FD3E2E11F2B /* Frameworks */,
+				1DC6A99FC26AC79B7DAF969B /* CrewSurfaceModels.swift */,
+				AFF785A3C4D019A02BAE6A62 /* CrewClockNative */,
+				7004A2FDF79D852DF388EACB /* CityImages */,
+				9F213EAF6760D7B5B696D0B4 /* CrewClockWidgets */,
 			);
 			sourceTree = "<group>";
 		};
-		906EBE659153DA1CEE96A6E5 /* Frameworks */ = {
+		5D38F815A4D2EB51F77A6458 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A671A00B25B6E77AEB0AD3B4 /* iOS */,
+				BE6E5B65231A3CA5D148AAE9 /* CrewClockNative.app */,
+				2E1A00773D2254FC1C04FA2F /* CrewClockWidgets.appex */,
 			);
-			name = Frameworks;
+			name = Products;
 			sourceTree = "<group>";
 		};
-		91FEDF3A0E2FCAA8F99D6068 /* CrewClockWidgets */ = {
+		9F213EAF6760D7B5B696D0B4 /* CrewClockWidgets */ = {
 			isa = PBXGroup;
 			children = (
-				457853DFEEAF516B8A01E4E1 /* CrewClockWidgets.swift */,
-				2184842259DCE1962010B989 /* Assets.xcassets */,
-				8D3F3C04DFEB8301BEE75DF0 /* PrivacyInfo.xcprivacy */,
-				8E740AA69131FCE4EE6DF0CA /* CityImages */,
+				BA9025734E3C77A89779E107 /* CrewClockWidgets.swift */,
+				C1326741B6756184DBDF1722 /* Assets.xcassets */,
+				984DC1A8D738ADD5CA501675 /* PrivacyInfo.xcprivacy */,
+				634DF03FE917BE7B01A47E2B /* CityImages */,
 			);
 			name = CrewClockWidgets;
 			path = CrewClockWidgets;
 			sourceTree = "<group>";
 		};
-		A671A00B25B6E77AEB0AD3B4 /* iOS */ = {
+		AFC9A3A0E0698CFEC8D24A40 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
-				BCE567A3F87BBA82193290AC /* Foundation.framework */,
+				B4502F65A2E7DA045FF16F66 /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
 		};
-		AA2D97952C510D71F656C356 /* CrewClockNative */ = {
+		AFF785A3C4D019A02BAE6A62 /* CrewClockNative */ = {
 			isa = PBXGroup;
 			children = (
-				FE052B0806A68A6FF6D27BFE /* AlarmEngine.swift */,
-				301CF17272678EB6B9A3C613 /* AlarmsView.swift */,
-				E7696DA860BF8B281ACC9C5F /* BriefingView.swift */,
-				746CF5D8F90D1E9B14F52637 /* Components.swift */,
-				6CC98FCC19591806E9A97DF9 /* CrewClockApp.swift */,
-				4D7AAA6D0B3620B9B1AAC0B1 /* FlightCrewCard.swift */,
-				02B35233EEA580C3F9A1BCB6 /* FlightStatsView.swift */,
-				81C8775030D51C845E1148EB /* IFlightView.swift */,
-				5C0E8A0CF511D7EF73560FC1 /* ImportFlow.swift */,
-				D9B5C7ACC33FDC23A6595A5B /* Models.swift */,
-				77DAD9D3EB08A60D4BED84BF /* RosterParser.swift */,
-				7B9D6C9207A9FBE2FA3B258B /* RosterView.swift */,
-				E1AEF149B5E53295AE82C095 /* SettingsView.swift */,
-				EC637E33FE382134F5A2ED89 /* Store.swift */,
-				4EB90AACEF3F36F7A4605B00 /* Theme.swift */,
-				177512780E581B6693F8DC26 /* Assets.xcassets */,
-				B9DA0ECBA4E799F4BDC5780C /* airport_timezones.json */,
-				D48419D512466BF59E47DAF7 /* airport_coords.json */,
-				18154817B90DCBFE419E512F /* airport_cities.json */,
-				F30CD856494C25D3E96E9841 /* city_photo_credits.txt */,
-				FE42B44961C81E9979266355 /* PrivacyInfo.xcprivacy */,
-				8D9770238A9680A696461E0A /* ko.lproj */,
-				E1ED932D99D7E557C66DB550 /* en.lproj */,
-				D01634C7DC68E3F527647453 /* Info.plist */,
-				32DF252338EB4BFF8DF40B59 /* CrewClock.entitlements */,
+				C4EC269D615B750EDA73C117 /* AlarmEngine.swift */,
+				23208CA0874C560AF584F951 /* AlarmsView.swift */,
+				AE29000A01B317CA222878C1 /* BriefingView.swift */,
+				F162C085CAD1137766582605 /* Components.swift */,
+				DB258CF63A5BA0FA6D11323F /* CrewClockApp.swift */,
+				C869C6C600D2338863D02833 /* FlightCrewCard.swift */,
+				ACFC51A062FD2E953C7C4B48 /* FlightStatsView.swift */,
+				7C5FB4088ADDA587950C4C49 /* IFlightView.swift */,
+				9A1E7D731B42D38EFF5072C2 /* ImportFlow.swift */,
+				5147F2B4E18CB3D4FF676180 /* Models.swift */,
+				637837DCED2BBD470BEFEBB9 /* RosterParser.swift */,
+				58094A2B6EC40CDF07394477 /* RosterView.swift */,
+				B567C7EAA081BFEA9A89931D /* SettingsView.swift */,
+				5883CD2BE25AC8F971E6F830 /* Store.swift */,
+				92566C580977CAF0E25A9CEB /* Theme.swift */,
+				5A9B367F53554D84ED79DAC6 /* Assets.xcassets */,
+				F7E968B3813970FE2CFF06B4 /* airport_timezones.json */,
+				02AC67F2832DE5473BD79E80 /* airport_coords.json */,
+				D713F6CBBDA5274AC1ECE717 /* airport_cities.json */,
+				75CF14C43D65C150B9BDE735 /* city_photo_credits.txt */,
+				7A0D26D5C767A4F7672EAF3F /* PrivacyInfo.xcprivacy */,
+				6CD1F7FF426476ABE4E209C7 /* ko.lproj */,
+				4D977B6E6399D42F37DBC3EA /* en.lproj */,
+				B99A530EA3C03141D1682F95 /* Info.plist */,
+				7426186C07F74D6D8FD7D8D7 /* CrewClock.entitlements */,
 			);
 			name = CrewClockNative;
 			path = CrewClockNative;
 			sourceTree = "<group>";
 		};
-		C1E003FC8D0645307A8803B3 /* Products */ = {
+		C38EF4857D4D2FD3E2E11F2B /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				2421229F6EB16A8457B28369 /* CrewClockNative.app */,
-				A91DDA26446DEF19017C9FBC /* CrewClockWidgets.appex */,
+				AFC9A3A0E0698CFEC8D24A40 /* iOS */,
 			);
-			name = Products;
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		0881A4A8DC3CB982E089299F /* CrewClockWidgets */ = {
+		A4BFBBA3E2F4C886759DCEF0 /* CrewClockNative */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A2432B8BF39BFCA49B16ADEA /* Build configuration list for PBXNativeTarget "CrewClockWidgets" */;
+			buildConfigurationList = 78ED4A2ABAF5881CBB84BA71 /* Build configuration list for PBXNativeTarget "CrewClockNative" */;
 			buildPhases = (
-				2164100AB3831F123EDFBBEF /* Sources */,
-				DAB3041037F64D615D1F106F /* Frameworks */,
-				4C59434A6B3F6694B7171024 /* Resources */,
+				800A6FBBBB7EF04027E550EB /* Sources */,
+				1987DF1FC34B5AA81ABA281A /* Frameworks */,
+				3C30E1158ABB913F95ADB5D4 /* Resources */,
+				CA9075506BD5555E3F9DE0FD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FF4227B98775B0888DAC4C9D /* PBXTargetDependency */,
+			);
+			name = CrewClockNative;
+			productName = CrewClockNative;
+			productReference = BE6E5B65231A3CA5D148AAE9 /* CrewClockNative.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A7152E43A1AD4CB9167886BA /* CrewClockWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4B070CF9B3DFA37051FE511 /* Build configuration list for PBXNativeTarget "CrewClockWidgets" */;
+			buildPhases = (
+				8552C3687BEBEF656267E9D4 /* Sources */,
+				B038CD22F7BCFE4580DC5FEE /* Frameworks */,
+				0931423E45EE96C90144AF2B /* Resources */,
 			);
 			buildRules = (
 			);
@@ -222,38 +241,19 @@
 			);
 			name = CrewClockWidgets;
 			productName = CrewClockWidgets;
-			productReference = A91DDA26446DEF19017C9FBC /* CrewClockWidgets.appex */;
+			productReference = 2E1A00773D2254FC1C04FA2F /* CrewClockWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
-		};
-		CD27511882ABE41D51C78C36 /* CrewClockNative */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 9581F01098741B7B3189C35E /* Build configuration list for PBXNativeTarget "CrewClockNative" */;
-			buildPhases = (
-				0EC6AC217D23C49A7EE6B5B2 /* Sources */,
-				2580733BD37EBC91A6268C22 /* Frameworks */,
-				A9981ADAA3AEE2ADE8496C1A /* Resources */,
-				356AA7F485B50B7875905D61 /* Embed Foundation Extensions */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				11795B5E1315D876F0F6755E /* PBXTargetDependency */,
-			);
-			name = CrewClockNative;
-			productName = CrewClockNative;
-			productReference = 2421229F6EB16A8457B28369 /* CrewClockNative.app */;
-			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		133F57DD2A75B319A876CC98 /* Project object */ = {
+		5B6EE19252ECF8EE97D50676 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = 7C9D33E1B31B1A7B2F33EBF4 /* Build configuration list for PBXProject "CrewClockNative" */;
+			buildConfigurationList = 8B86DD97D7159513FC1A597E /* Build configuration list for PBXProject "CrewClockNative" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -261,94 +261,94 @@
 				en,
 				Base,
 			);
-			mainGroup = 33D001017D77DA475CCBC9D9;
+			mainGroup = 18F190709B56F8D9B62CBA99;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 100;
-			productRefGroup = C1E003FC8D0645307A8803B3 /* Products */;
+			productRefGroup = 5D38F815A4D2EB51F77A6458 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				CD27511882ABE41D51C78C36 /* CrewClockNative */,
-				0881A4A8DC3CB982E089299F /* CrewClockWidgets */,
+				A4BFBBA3E2F4C886759DCEF0 /* CrewClockNative */,
+				A7152E43A1AD4CB9167886BA /* CrewClockWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		4C59434A6B3F6694B7171024 /* Resources */ = {
+		0931423E45EE96C90144AF2B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D12EB14515407781713E9596 /* Assets.xcassets in Resources */,
-				CCC42E358297C805B6B8C9B3 /* PrivacyInfo.xcprivacy in Resources */,
-				013397F6D53653460136388A /* CityImages in Resources */,
+				5065DF1D3DDF64139963573B /* Assets.xcassets in Resources */,
+				CB49D38249225586526620E7 /* PrivacyInfo.xcprivacy in Resources */,
+				DBDE3C7339BB1DE1BB0DF160 /* CityImages in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A9981ADAA3AEE2ADE8496C1A /* Resources */ = {
+		3C30E1158ABB913F95ADB5D4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				149BD0CC3D0C8F2C8597A5B4 /* Assets.xcassets in Resources */,
-				93D103172415616C6BFB2E25 /* airport_timezones.json in Resources */,
-				A6B520FDC27C52CE802B409C /* airport_coords.json in Resources */,
-				6EC9B1EBEFE2E427B93D125B /* airport_cities.json in Resources */,
-				E27606AB676E63FCBB103E88 /* city_photo_credits.txt in Resources */,
-				09BD5C9B406AC907DB9C5F47 /* PrivacyInfo.xcprivacy in Resources */,
-				668AAB3A850F49F6D32D3D49 /* ko.lproj in Resources */,
-				79575E0DB18FF99E66BAD460 /* en.lproj in Resources */,
-				2110929B0F1F02445A39E190 /* CityImages in Resources */,
+				EA1DBB646E7E1742C5D60D6F /* Assets.xcassets in Resources */,
+				B0795509DA3B9175DF843F83 /* airport_timezones.json in Resources */,
+				435620AFB9C225CFDDBFF9CF /* airport_coords.json in Resources */,
+				A76499AD54C30E824791A6B3 /* airport_cities.json in Resources */,
+				55893CEC260B71B1A946D9F8 /* city_photo_credits.txt in Resources */,
+				EF17B7D5A2A351B3D5D22446 /* PrivacyInfo.xcprivacy in Resources */,
+				5C189976B981A6D99E4A0BDA /* ko.lproj in Resources */,
+				A71758A68D5140CA3C1F7014 /* en.lproj in Resources */,
+				94B552DC6C652DE74067E5BB /* CityImages in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		0EC6AC217D23C49A7EE6B5B2 /* Sources */ = {
+		800A6FBBBB7EF04027E550EB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D88AB8DAC879A9BE48668449 /* AlarmEngine.swift in Sources */,
-				76DC0DCDB2636AD7DBCC5E6F /* AlarmsView.swift in Sources */,
-				5A0023D213E8C66B03C327AA /* BriefingView.swift in Sources */,
-				932EB1F9CEE75C974D5A29A2 /* Components.swift in Sources */,
-				B43E086CEED38B4CB1FC360F /* CrewClockApp.swift in Sources */,
-				D93510B754079E660E414C36 /* FlightCrewCard.swift in Sources */,
-				1400DCA556AFD707FBC3276E /* FlightStatsView.swift in Sources */,
-				88B2D690CF4E20E7129D3768 /* IFlightView.swift in Sources */,
-				78561F0FF662E963956E58EB /* ImportFlow.swift in Sources */,
-				16E1B95E31107657989921B3 /* Models.swift in Sources */,
-				5AD1AE21EF8D9878AD0CCF26 /* RosterParser.swift in Sources */,
-				2140789327E9811C26C09043 /* RosterView.swift in Sources */,
-				990A9B365018BAEE1E183F6E /* SettingsView.swift in Sources */,
-				EF6B2CA51D27D0F557B86BCA /* Store.swift in Sources */,
-				65FE298A8CFECAE02BC51F00 /* Theme.swift in Sources */,
-				F0A0FEC70704495694C839D2 /* CrewSurfaceModels.swift in Sources */,
+				96863E62AA817A231C341D36 /* AlarmEngine.swift in Sources */,
+				9B336BF7DA1C09D9D544FDAC /* AlarmsView.swift in Sources */,
+				E141EFDDDCDD5B358B694374 /* BriefingView.swift in Sources */,
+				1DAED78D8390E95BECC3FA2B /* Components.swift in Sources */,
+				B364C41CFC6AB51013E6B8A6 /* CrewClockApp.swift in Sources */,
+				1B17399A6236CDED2E243A6E /* FlightCrewCard.swift in Sources */,
+				BC9FC09BC3C487744C464A1E /* FlightStatsView.swift in Sources */,
+				23BFAD0EE7F8EBB82BCD5AAA /* IFlightView.swift in Sources */,
+				889806E1B18979DBB9F0B7A8 /* ImportFlow.swift in Sources */,
+				2951171C1B2F5788537CE459 /* Models.swift in Sources */,
+				0EB84BF896C0DCB6390AA6C3 /* RosterParser.swift in Sources */,
+				EB57A3BAF9A4F8444A3A7EF3 /* RosterView.swift in Sources */,
+				E68471DC212B20FC189ACCC6 /* SettingsView.swift in Sources */,
+				029C78C7C553167FE789D29E /* Store.swift in Sources */,
+				EE5C3851437314608FD19D8F /* Theme.swift in Sources */,
+				0196CC5AE89FBF994594ED54 /* CrewSurfaceModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		2164100AB3831F123EDFBBEF /* Sources */ = {
+		8552C3687BEBEF656267E9D4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9664D819ACF5E65CB0CC31B3 /* CrewClockWidgets.swift in Sources */,
-				C494B675BBEF783C8297193B /* CrewSurfaceModels.swift in Sources */,
+				AAAA39A22CC036514A0FBE1C /* CrewClockWidgets.swift in Sources */,
+				960FD87E378CACEF586D009C /* CrewSurfaceModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		11795B5E1315D876F0F6755E /* PBXTargetDependency */ = {
+		FF4227B98775B0888DAC4C9D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = CrewClockWidgets;
-			target = 0881A4A8DC3CB982E089299F /* CrewClockWidgets */;
-			targetProxy = 6DD8EEB42D541FA1B74586EC /* PBXContainerItemProxy */;
+			target = A7152E43A1AD4CB9167886BA /* CrewClockWidgets */;
+			targetProxy = 4CC79B484BEB9740ECF6821E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		2AE1C25731BD0932AB02E3AE /* Debug */ = {
+		2687D93E82D0CA34071AC76D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -409,7 +409,105 @@
 			};
 			name = Debug;
 		};
-		7C95037E3A71FB94703322EE /* Release */ = {
+		449C482DECA9DBED2B28DE61 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 114;
+				DEVELOPMENT_TEAM = A7QB8PT33N;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		90D4B7390C7F52C6A4E9C004 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 114;
+				DEVELOPMENT_TEAM = A7QB8PT33N;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CrewClockNative/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CrewClock;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock;
+				PRODUCT_NAME = CrewClock;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C0B6A810DCEF77E1CE3D2E61 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 114;
+				DEVELOPMENT_TEAM = A7QB8PT33N;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CrewClockNative/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CrewClock;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock;
+				PRODUCT_NAME = CrewClock;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C6598CDD24AE48185CBD8431 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 114;
+				DEVELOPMENT_TEAM = A7QB8PT33N;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E1A221C47F58B945429C4EE0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -463,135 +561,37 @@
 			};
 			name = Release;
 		};
-		A28201C9E890FBAD925AF154 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 113;
-				DEVELOPMENT_TEAM = A7QB8PT33N;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.0.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock.widgets;
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		C6B289FDF993C14C0A591BFA /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 113;
-				DEVELOPMENT_TEAM = A7QB8PT33N;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.0.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock.widgets;
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		D43FDEF9B0EADCC0ADDA55D7 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 113;
-				DEVELOPMENT_TEAM = A7QB8PT33N;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = CrewClockNative/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = CrewClock;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock;
-				PRODUCT_NAME = CrewClock;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		E192A23CBCCEB96D5D3A362A /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 113;
-				DEVELOPMENT_TEAM = A7QB8PT33N;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = CrewClockNative/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = CrewClock;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.8;
-				PRODUCT_BUNDLE_IDENTIFIER = com.addvalue.crewclock;
-				PRODUCT_NAME = CrewClock;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		7C9D33E1B31B1A7B2F33EBF4 /* Build configuration list for PBXProject "CrewClockNative" */ = {
+		78ED4A2ABAF5881CBB84BA71 /* Build configuration list for PBXNativeTarget "CrewClockNative" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2AE1C25731BD0932AB02E3AE /* Debug */,
-				7C95037E3A71FB94703322EE /* Release */,
+				C0B6A810DCEF77E1CE3D2E61 /* Release */,
+				90D4B7390C7F52C6A4E9C004 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		9581F01098741B7B3189C35E /* Build configuration list for PBXNativeTarget "CrewClockNative" */ = {
+		8B86DD97D7159513FC1A597E /* Build configuration list for PBXProject "CrewClockNative" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				E192A23CBCCEB96D5D3A362A /* Release */,
-				D43FDEF9B0EADCC0ADDA55D7 /* Debug */,
+				2687D93E82D0CA34071AC76D /* Debug */,
+				E1A221C47F58B945429C4EE0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A2432B8BF39BFCA49B16ADEA /* Build configuration list for PBXNativeTarget "CrewClockWidgets" */ = {
+		D4B070CF9B3DFA37051FE511 /* Build configuration list for PBXNativeTarget "CrewClockWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A28201C9E890FBAD925AF154 /* Release */,
-				C6B289FDF993C14C0A591BFA /* Debug */,
+				449C482DECA9DBED2B28DE61 /* Release */,
+				C6598CDD24AE48185CBD8431 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 133F57DD2A75B319A876CC98 /* Project object */;
+	rootObject = 5B6EE19252ECF8EE97D50676 /* Project object */;
 }

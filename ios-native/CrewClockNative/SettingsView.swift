@@ -46,7 +46,7 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent {
-                        Text(AlarmEngine.authorized ? "Allowed" : (AlarmEngine.undetermined ? "Not requested yet" : "Not allowed"))
+                        Text(AlarmEngine.authorized ? L("Allowed") : (AlarmEngine.undetermined ? L("Not requested yet") : L("Not allowed")))
                             .foregroundStyle(AlarmEngine.authorized ? Color.ccMint : .orange)
                     } label: {
                         Label("System alarms", systemImage: "alarm")
@@ -86,7 +86,7 @@ struct SettingsView: View {
                     Stepper(value: Binding(get: { store.settings.reportMinutes }, set: { v in update { $0.reportMinutes = v } }),
                             in: 0...300, step: 5) {
                         LabeledContent {
-                            Text(store.settings.reportMinutes == 0 ? "Off" : Fmt.short(store.settings.reportMinutes))
+                            Text(store.settings.reportMinutes == 0 ? L("Off") : Fmt.short(store.settings.reportMinutes))
                                 .font(.body.monospacedDigit()).foregroundStyle(Color.ccBlue)
                         } label: {
                             Label("Show-up before departure", systemImage: "person.badge.clock")
@@ -96,7 +96,7 @@ struct SettingsView: View {
                         ForEach([60, 75, 90, 120], id: \.self) { m in
                             let on = store.settings.reportMinutes == m
                             Button { update { $0.reportMinutes = m } } label: {
-                                Text("\(m)m").font(.subheadline.weight(.semibold).monospacedDigit())
+                                Text(LF("%dm", m)).font(.subheadline.weight(.semibold).monospacedDigit())
                                     .lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
                                     .background(on ? Color.ccBlue : Color.ccBlue.opacity(0.12), in: Capsule())
                                     .foregroundStyle(on ? Color.white : Color.ccBlue)
@@ -137,7 +137,7 @@ struct SettingsView: View {
                     ForEach(store.documents) { d in
                         Button { editingDocument = d } label: {
                             LabeledContent {
-                                Text(d.daysLeft < 0 ? "Expired" : "\(d.daysLeft) days")
+                                Text(d.daysLeft < 0 ? L("Expired") : LF("%d days", d.daysLeft))
                                     .foregroundStyle(d.daysLeft <= 90 ? Color.orange : Color.ccMuted)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -228,7 +228,7 @@ struct SettingsView: View {
                     LabeledContent {
                         Text(Fmt.offset(preset.minutes)).monospacedDigit().foregroundStyle(Color.ccMuted)
                     } label: {
-                        Text(preset.label).foregroundStyle(Color.ccInk)
+                        Text(L(preset.label)).foregroundStyle(Color.ccInk)
                     }
                 }
             }
@@ -264,7 +264,7 @@ struct HomeBaseRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(domestic ? "Domestic" : "International").foregroundStyle(Color.ccInk)
+                Text(domestic ? L("Domestic") : L("International")).foregroundStyle(Color.ccInk)
                 TextField(domestic ? "GMP, CJU" : "ICN, PUS", text: $text)
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.characters)

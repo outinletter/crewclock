@@ -34,7 +34,7 @@ final class AppStore {
     var intervals: [IntervalReminder] = []
     var duties: [Duty] = []
     var documents: [DocumentItem] = []
-    var settings = AppSettings()
+    var settings = AppSettings() { didSet { Lang.code = settings.language.rawValue } }
     var briefings: [String: BriefingState] = [:]
     var statuses: [String: AlarmStatus] = [:]
     var alarmAllowed = true
@@ -103,7 +103,7 @@ final class AppStore {
 
     static func gapText(_ minutes: Int) -> String {
         let days = minutes / 1440, hours = (minutes % 1440) / 60, mins = minutes % 60
-        return days > 0 ? "\(days)d \(hours)h \(mins)m" : "\(hours)h \(mins)m"
+        return days > 0 ? LF("%dd %dh %dm", days, hours, mins) : LF("%dh %dm", hours, mins)
     }
 
     var expiringDocuments: [DocumentItem] {
@@ -222,13 +222,13 @@ final class AppStore {
             guard let s = statuses[a.id], ["scheduled", "alerting"].contains(s.state) else { continue }
             let f = flight(a.flightID)
             let z = f.flatMap { zone($0.from) } ?? a.zone ?? homeZone
-            upcoming.append(CrewSurfaceAlarm(id: a.id, label: a.label.isEmpty ? "Personal alarm" : a.label,
+            upcoming.append(CrewSurfaceAlarm(id: a.id, label: L(a.label.isEmpty ? "Personal alarm" : a.label),
                                              at: a.time.timeIntervalSince1970, zone: z,
                                              flightDeparture: a.kind == .flight ? f?.departure.timeIntervalSince1970 : nil))
         }
         for r in intervals {
             guard let next = intervalNext(r) else { continue }
-            upcoming.append(CrewSurfaceAlarm(id: r.id, label: r.label, at: next.timeIntervalSince1970, zone: homeZone, flightDeparture: nil, totalSeconds: r.minutes * 60))
+            upcoming.append(CrewSurfaceAlarm(id: r.id, label: L(r.label), at: next.timeIntervalSince1970, zone: homeZone, flightDeparture: nil, totalSeconds: r.minutes * 60))
         }
         upcoming.sort { $0.at < $1.at }
         let next = sortedFlights.last { f in f.departure <= now && (f.arrival ?? f.departure.addingTimeInterval(86400)) > now } ?? upcomingFlight
@@ -270,7 +270,7 @@ final class AppStore {
 
     func timesText(from: String, to: String, departure: Date, arrival: Date?) -> String {
         let dep = "\(Fmt.stamp(departure, zone: zone(from))) \(from) (L)"
-        let arr = arrival.map { "\(Fmt.stamp($0, zone: zone(to))) \(to) (L)" } ?? "arrival unknown"
+        let arr = arrival.map { "\(Fmt.stamp($0, zone: zone(to))) \(to) (L)" } ?? L("arrival unknown")
         return "\(dep) → \(arr)"
     }
 

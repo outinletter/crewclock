@@ -176,7 +176,7 @@ struct BriefingView: View {
                         note: store.suffix == "L" ? "LT" : "UTC", base: f.arrival.flatMap { baseText($0, f) })
             }
             let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
-                .map { CrewTimelineStop(label: $0.label, date: $0.time) }
+                .map { CrewTimelineStop(label: L($0.label), date: $0.time) }
             if stops.count > 1 {
                 CrewTimelineBar(stops: stops, zone: store.shown(f.from) ?? store.deviceZone, large: true)
             }
@@ -194,8 +194,9 @@ struct BriefingView: View {
                     LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .environment(\.colorScheme, photo == nil ? colorScheme : .dark)
     }
 
@@ -208,10 +209,10 @@ struct BriefingView: View {
             HStack(spacing: 6) {
                 Image(systemName: ok ? "alarm.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(ok ? Color.ccMint : Color.orange)
-                Text("Next alarm \(Fmt.time(next.time, zone: store.shown(f.from))) (\(store.suffix)) · \(next.label)")
+                Text("Next alarm \(Fmt.time(next.time, zone: store.shown(f.from))) (\(store.suffix)) · \(L(next.label))")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                Text(status).font(.caption.weight(.semibold))
+                Text(L(status)).font(.caption.weight(.semibold))
                     .foregroundStyle(Color.orange).lineLimit(1)
             }
             }
@@ -260,9 +261,9 @@ struct BriefingView: View {
 
     private func countdown(to d: Date, now: Date) -> String {
         let s = d.timeIntervalSince(now)
-        if s <= 0 { return "Departed" }
+        if s <= 0 { return L("Departed") }
         let days = Int(s / 86400), hours = Int(s / 3600) % 24, minutes = Int(s / 60) % 60
-        return days > 0 ? "in \(days)d \(hours)h" : "in \(hours)h \(minutes)m"
+        return days > 0 ? LF("in %dd %dh", days, hours) : LF("in %dh %dm", hours, minutes)
     }
 
     private func localNow(_ f: Flight) -> some View {
@@ -295,13 +296,13 @@ struct BriefingView: View {
                     .frame(width: 10, height: 10)
                 Text(Fmt.time(a.time, zone: store.shown(f.from)) + " (\(store.suffix))")
                     .font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
-                Text(a.label).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
+                Text(L(a.label)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
                 Spacer()
                 Text(Fmt.offset(offset)).font(.caption).foregroundStyle(Color.ccMuted)
                 if !["Scheduled", "Done"].contains(status) {
                     Image(systemName: status == "Paused" ? "pause.circle" : "info.circle")
                         .foregroundStyle(status == "Paused" ? Color.ccMuted : Color.orange)
-                        .accessibilityLabel(status)
+                        .accessibilityLabel(L(status))
                 }
             }
         }
@@ -334,7 +335,7 @@ struct BriefingView: View {
                 Image(systemName: task.checkedAt == nil ? "circle" : "checkmark.circle.fill")
                     .font(.title3).foregroundStyle(task.checkedAt == nil ? Color.ccMuted : Color.ccMint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(task.label).foregroundStyle(Color.ccInk)
+                    Text(L(task.label)).foregroundStyle(Color.ccInk)
                     if let at = task.checkedAt {
                         Text("Checked \(Fmt.stamp(at, zone: store.zone(f.from))) \(f.from)")
                             .font(.caption).foregroundStyle(Color.ccMuted)

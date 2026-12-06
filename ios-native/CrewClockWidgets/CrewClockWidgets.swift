@@ -4,10 +4,11 @@ import ActivityKit
 
 struct CrewRemainingTime: View {
   let date: Date
+  var width: CGFloat = 76
   var body: some View {
     let end = max(Date(), date)
     Text(timerInterval: Date()...end, countsDown: true, showsHours: true)
-      .frame(width: 76).monospacedDigit()
+      .frame(width: width, alignment: .trailing).monospacedDigit()
   }
 }
 
@@ -69,14 +70,7 @@ struct CrewNextAlarmView: View {
           .frame(maxWidth: .infinity, alignment: family == .systemSmall ? .leading : .center)
         if entry.payload.allowed, let next = primary {
           if family == .systemSmall {
-            Text("\(shortDate) · \(entry.payload.flightNumber ?? entry.payload.flight)")
-              .font(.system(size: 16, weight: .bold, design: .rounded))
-              .tracking(-0.7)
-              .lineLimit(1)
-              .minimumScaleFactor(0.5)
-              .allowsTightening(true)
-            Text(next.label).font(.caption).lineLimit(1)
-            Text(next.clockText).font(.title3.bold()).monospacedDigit()
+            CrewSmallFlightView(payload: entry.payload, alarm: next)
           } else {
             CrewMediumFlightView(payload: entry.payload, alarm: next, now: entry.date)
           }
@@ -89,7 +83,7 @@ struct CrewNextAlarmView: View {
   var body: some View {
     if family == .systemLarge {
       CrewLargeFlightView(payload: entry.payload, now: entry.date).widgetURL(URL(string: "crewclock://briefing"))
-    } else if family == .systemMedium, entry.payload.allowed, primary != nil {
+    } else if family == .systemMedium || family == .systemSmall, entry.payload.allowed, primary != nil {
       content.foregroundStyle(Color.primary).widgetURL(URL(string: "crewclock://briefing"))
         .containerBackground(for: .widget) {
           LinearGradient(colors: [Color.blue.opacity(0.28), Color.blue.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -102,6 +96,48 @@ struct CrewNextAlarmView: View {
   }
 
 }
+struct CrewSmallFlightView: View {
+  let payload: CrewSurfacePayload
+  let alarm: CrewSurfaceAlarm
+  var body: some View {
+    let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
+    VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 4) {
+        Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.blue)
+        Text(payload.flightNumber ?? payload.flight).font(.system(size: 13, weight: .bold)).foregroundStyle(.blue).lineLimit(1)
+        Spacer(minLength: 0)
+        Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+      }
+      HStack(alignment: .top, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(from).font(.system(size: 26, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+          Text(payload.departureTime ?? "—").font(.system(size: 14, weight: .bold)).monospacedDigit()
+        }
+        Spacer(minLength: 0)
+        Image(systemName: "arrow.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary).padding(.top, 10)
+        Spacer(minLength: 0)
+        VStack(alignment: .trailing, spacing: 0) {
+          Text(to).font(.system(size: 26, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6).lineLimit(1)
+          Text(payload.arrivalTime ?? "—").font(.system(size: 14, weight: .bold)).monospacedDigit()
+        }
+      }
+      Spacer(minLength: 0)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(alarm.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 4) {
+          Image(systemName: "alarm.fill").font(.system(size: 11)).foregroundStyle(.blue)
+          Text(alarm.clockText).font(.system(size: 15, weight: .bold)).monospacedDigit()
+          Spacer(minLength: 0)
+          CrewRemainingTime(date: alarm.date, width: 52).font(.system(size: 11, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        }
+      }
+      .padding(.horizontal, 8).padding(.vertical, 4)
+      .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
 struct CrewMediumFlightView: View {
   let payload: CrewSurfacePayload
   let alarm: CrewSurfaceAlarm

@@ -337,7 +337,7 @@ private struct IFlightStatusLine: View {
                 if let at = model.cache.syncedAt {
                     Text("Saved \(at.formatted(date: .abbreviated, time: .shortened)) · offline ready").font(.caption.weight(.semibold))
                 }
-                if !model.status.isEmpty { Text(model.status).font(.caption).lineLimit(2) }
+                if !model.status.isEmpty { Text(L(model.status)).font(.caption).lineLimit(2) }
             }
             Spacer()
         }
@@ -367,7 +367,7 @@ private struct IFlightSyncBar: View {
             if !model.status.isEmpty || model.syncing {
                 HStack(spacing: 6) {
                     if model.syncing { ProgressView().controlSize(.small) }
-                    Text(model.status).font(.caption).lineLimit(1)
+                    Text(L(model.status)).font(.caption).lineLimit(1)
                 }
                 .foregroundStyle(model.status.hasPrefix("Sync failed") ? Color.orange : Color.ccMuted)
             }

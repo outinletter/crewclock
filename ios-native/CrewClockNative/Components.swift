@@ -324,7 +324,7 @@ struct IntervalSheet: View {
             }
             Section {
                 Stepper(value: $repeatCount, in: 0...99) {
-                    Text(repeatCount == 0 ? "Repeat: unlimited" : "Repeat \(repeatCount) time\(repeatCount == 1 ? "" : "s")")
+                    Text(repeatCount == 0 ? L("Repeat: unlimited") : LF("Repeat %d time(s)", repeatCount))
                 }
             } footer: {
                 Text("The reminder turns itself off after it has been stopped this many times. 0 = repeat until you turn it off.")

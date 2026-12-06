@@ -115,10 +115,10 @@ struct AlarmsView: View {
                     Text(Fmt.time(a.time, zone: zone) + " (L)")
                         .font(.title.weight(.semibold).monospacedDigit())
                         .foregroundStyle(a.active ? Color.ccBlue : Color.ccMuted)
-                    Text(Fmt.displayDate(a.time, zone: zone) + (a.label.isEmpty ? "" : " · \(a.label)"))
+                    Text(Fmt.displayDate(a.time, zone: zone) + (a.label.isEmpty ? "" : " · \(L(a.label))"))
                         .font(.footnote).foregroundStyle(Color.ccMuted).lineLimit(1)
                     if !["Scheduled", "Paused", "Done"].contains(status) {
-                        Text(status).font(.caption).foregroundStyle(.orange)
+                        Text(L(status)).font(.caption).foregroundStyle(.orange)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +142,7 @@ struct AlarmsView: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(Fmt.time(a.time, zone: zone) + " (L)")
                 .font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
-            Text(Fmt.displayDate(a.time, zone: zone) + " · \(a.label)")
+            Text(Fmt.displayDate(a.time, zone: zone) + " · \(L(a.label))")
                 .font(.footnote).foregroundStyle(Color.ccMuted).lineLimit(1)
             if a.kind == .timer {
                 CountdownBar(next: a.time, minutes: a.durationMinutes ?? 60, enabled: a.active)
@@ -163,7 +163,7 @@ struct AlarmsView: View {
         return HStack {
             Button { sheet = .interval(r) } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(["Repeating reminder", "Repeating reminders", ""].contains(r.label) ? "Every \(r.minutes / 60)h \(r.minutes % 60)m" : r.label)
+                    Text(["Repeating reminder", "Repeating reminders", ""].contains(r.label) ? LF("Every %dh %dm", r.minutes / 60, r.minutes % 60) : r.label)
                         .font(.headline).foregroundStyle(Color.ccBlue).lineLimit(1)
                     CountdownBar(next: next, minutes: r.minutes, enabled: r.enabled)
                 }
@@ -249,7 +249,7 @@ struct RestPlannerCard: View {
             SectionLabel("In-flight rest", color: .ccMint)
             Spacer()
             if !saved.isEmpty {
-                Text("\(saved.count) alarm\(saved.count == 1 ? "" : "s") set").font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+                Text(LF("%d alarm(s) set", saved.count)).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
             }
         }
         Menu {
@@ -301,7 +301,7 @@ struct RestPlannerCard: View {
             Button {
                 save(f, cfg)
             } label: {
-                Text(saved.isEmpty ? "Set \(planned) rest alarm\(planned == 1 ? "" : "s")" : "Update rest alarms")
+                Text(saved.isEmpty ? LF("Set %d rest alarm(s)", planned) : L("Update rest alarms"))
                     .font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
@@ -352,7 +352,7 @@ struct RestPlannerCard: View {
     private func periodRow(_ index: Int, _ period: (start: Date, end: Date), _ f: Flight, mine: Bool) -> some View {
         let zone = store.zone(f.from)
         return HStack(spacing: 10) {
-            Text(mine ? "MINE" : "Rest \(index + 1)").font(.caption.weight(.bold))
+            Text(mine ? L("MINE") : LF("Rest %d", index + 1)).font(.caption.weight(.bold))
                 .foregroundStyle(mine ? Color.ccMint : Color.ccMuted).frame(width: 48, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(Fmt.time(period.start, zone: "UTC"))–\(Fmt.time(period.end, zone: "UTC")) Z")

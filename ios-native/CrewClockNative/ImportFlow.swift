@@ -167,13 +167,13 @@ struct ReviewSheet: View {
                 Section("Flights") {
                     ForEach(review.flights) { f in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(store.importChange(f)) · \(Fmt.ymd(f.departure, zone: store.zone(f.from))) \(f.number) \(f.from) → \(f.to)")
+                            Text("\(L(store.importChange(f))) · \(Fmt.ymd(f.departure, zone: store.zone(f.from))) \(f.number) \(f.from) → \(f.to)")
                                 .font(.subheadline.weight(.semibold))
                             if let old = try? store.matchingFlight(f) {
-                                Text("Before: " + store.timesText(from: old.from, to: old.to, departure: old.departure, arrival: old.arrival))
+                                Text(L("Before: ") + store.timesText(from: old.from, to: old.to, departure: old.departure, arrival: old.arrival))
                                     .font(.caption).foregroundStyle(Color.ccMuted)
                             }
-                            Text("After: " + store.timesText(from: f.from, to: f.to, departure: f.departure, arrival: f.arrival))
+                            Text(L("After: ") + store.timesText(from: f.from, to: f.to, departure: f.departure, arrival: f.arrival))
                                 .font(.caption).foregroundStyle(Color.ccMuted)
                         }
                     }

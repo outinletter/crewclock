@@ -232,16 +232,30 @@ extension PersistedState {
 struct AppError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
+    var errorDescription: String? { L(message) }
 }
+
+/// In-app language (Korean by default). Updated from settings at launch and when it changes.
+enum Lang {
+    nonisolated(unsafe) static var code = "ko"
+    static var isKo: Bool { code == "ko" }
+    static var locale: Locale { Locale(identifier: isKo ? "ko_KR" : "en_US_POSIX") }
+    static let koBundle: Bundle? = Bundle.main.path(forResource: "ko", ofType: "lproj").flatMap { Bundle(path: $0) }
+}
+/// Translates a plain String for display (SwiftUI literals are translated by the locale environment).
+func L(_ key: String) -> String {
+    guard Lang.isKo, let b = Lang.koBundle else { return key }
+    return b.localizedString(forKey: key, value: key, table: nil)
+}
+func LF(_ key: String, _ args: CVarArg...) -> String { String(format: L(key), arguments: args) }
 
 enum Fmt {
     private static var cache: [String: DateFormatter] = [:]
     private static func formatter(_ pattern: String, _ zone: String?) -> DateFormatter {
-        let key = pattern + "|" + (zone ?? "")
+        let key = Lang.code + "|" + pattern + "|" + (zone ?? "")
         if let f = cache[key] { return f }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = pattern.contains("E") || pattern.contains("MMM") ? Lang.locale : Locale(identifier: "en_US_POSIX")
         f.dateFormat = pattern
         f.timeZone = zone.flatMap { TimeZone(identifier: $0) } ?? TimeZone(identifier: "UTC")!
         cache[key] = f
@@ -258,15 +272,15 @@ enum Fmt {
     /// "13h 30m"
     static func span(_ minutes: Int) -> String {
         let m = abs(minutes)
-        return "\(m / 60)h \(String(format: "%02d", m % 60))m"
+        return LF("%dh %02dm", m / 60, m % 60)
     }
     /// "-4h 30m" for minutes before departure.
     static func offset(_ minutesBefore: Int) -> String {
         let m = abs(minutesBefore)
-        return "\(minutesBefore >= 0 ? "−" : "+")\(m / 60)h \(m % 60)m"
+        return (minutesBefore >= 0 ? "−" : "+") + LF("%dh %dm", m / 60, m % 60)
     }
     static func short(_ minutes: Int) -> String {
         let m = abs(minutes)
-        return m >= 60 ? span(m) : "\(m)m"
+        return m >= 60 ? span(m) : LF("%dm", m)
     }
 }
