@@ -431,7 +431,7 @@ private struct IFlightCard: View {
                     .padding(.bottom, 4)
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
                     if i > 0 { Divider() }
-                    CrewRow(crew: c).padding(.vertical, 8)
+                    CrewRow(crew: c).padding(.vertical, 3)
                 }
             }
         }

@@ -20,9 +20,11 @@ struct FlightCrewCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Crew · \(flight.number)")
-                    ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
-                        if i > 0 { Divider() }
-                        CrewRow(crew: c)
+                    VStack(spacing: 0) {
+                        ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
+                            if i > 0 { Divider() }
+                            CrewRow(crew: c).padding(.vertical, 3)
+                        }
                     }
                 }
             }
@@ -37,7 +39,7 @@ struct CrewRow: View {
         HStack(spacing: 10) {
             Text(crew.pic.isEmpty ? crew.rank : crew.pic)
                 .font(.caption.weight(.bold).monospaced())
-                .frame(width: 40, height: 28)
+                .frame(width: 40, height: 24)
                 .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
                 .foregroundStyle(Color.ccBlue)
             (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
@@ -48,6 +50,6 @@ struct CrewRow: View {
              + Text(crew.workType.isEmpty ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
                 .fixedSize()
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 28)
     }
 }

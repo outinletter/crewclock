@@ -281,3 +281,10 @@
 "Move" = "이동";
 "Personal alarm" = "개인 알람";
 "Repeating reminder" = "반복 리마인더";
+"Rest periods" = "휴식 횟수";
+"My rest" = "내 휴식";
+"Start after departure" = "출발 후 시작";
+"End before arrival" = "도착 전 종료";
+"Service gap" = "서비스 간격";
+"Advanced options" = "고급 설정";
+"Start +%dm · End −%dm · Service %dm" = "출발 후 %d분 · 도착 전 %d분 · 서비스 %d분";

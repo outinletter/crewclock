@@ -275,7 +275,7 @@ struct RestPlannerCard: View {
         }
         segments("Rest periods", values: Array(2...4), selection: cfg.periods) { v in set(f) { $0.periods = v } }
         segments("My rest", values: Array(1...cfg.periods), selection: cfg.mine + 1) { v in set(f) { $0.mine = v - 1 } }
-        DisclosureGroup("Advanced") {
+        DisclosureGroup {
             VStack(spacing: 10) {
         stepper("Start after departure", cfg.after, range: 0...180) { v in set(f) { $0.after = v } }
         stepper("End before arrival", cfg.before, range: 0...180) { v in set(f) { $0.before = v } }
@@ -291,8 +291,20 @@ struct RestPlannerCard: View {
         stepper("Departure delay", cfg.delay, range: -60...600, signed: true) { v in set(f) { $0.delay = v } }
             }
             .padding(.top, 6)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(Color.ccBlue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Advanced options").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
+                    Text(LF("Start +%dm · End −%dm · Service %dm", cfg.after, cfg.before, cfg.service))
+                        .font(.caption).foregroundStyle(Color.ccMuted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .frame(minHeight: 44)
         }
-        .foregroundStyle(Color.ccInk)
+        .tint(Color.ccBlue)
+        .padding(.horizontal, 12).padding(.vertical, 4)
+        .background(Color.ccBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         Toggle("Alarm at every changeover", isOn: Binding(get: { cfg.all }, set: { v in set(f) { $0.all = v } }))
             .foregroundStyle(Color.ccInk)
         if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
@@ -372,9 +384,9 @@ struct RestPlannerCard: View {
 
     private func segments(_ label: String, values: [Int], selection: Int, onChange: @escaping (Int) -> Void) -> some View {
         HStack {
-            Text(label).foregroundStyle(Color.ccInk)
+            Text(L(label)).foregroundStyle(Color.ccInk)
             Spacer()
-            Picker(label, selection: Binding(get: { selection }, set: onChange)) {
+            Picker(L(label), selection: Binding(get: { selection }, set: onChange)) {
                 ForEach(values, id: \.self) { Text("\($0)").tag($0) }
             }
             .pickerStyle(.segmented)
@@ -386,7 +398,7 @@ struct RestPlannerCard: View {
     private func stepper(_ label: String, _ value: Int, range: ClosedRange<Int>, signed: Bool = false,
                          onChange: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 4) {
-            Text(label).foregroundStyle(Color.ccInk)
+            Text(L(label)).foregroundStyle(Color.ccInk)
             Spacer()
             Button { onChange(value - 5) } label: { Image(systemName: "minus.circle").font(.title2).frame(width: 40, height: 40) }
                 .disabled(saving || value - 5 < range.lowerBound)
