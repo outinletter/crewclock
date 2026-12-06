@@ -28,6 +28,7 @@ _최초 생성: 2026-11-26 (자동 수집 정보 기반)_
 ## 최근 세션 로그
 - 2026-11-28 — iFlight 카드 그라데이션, 다가오는 비행 위·지난 비행 흐리게 아래로 정렬, 기기 설치 / 화면 확인 남음
 <!-- 최신이 위로. 형식: YYYY-MM-DD — 한 일 / 남은 일 -->
+- 2026-12-07 — 편조 행(이름+우측 사번, 자동 줄바꿈), iFlight 연동 버튼을 Settings 최상단 카드로, 1.0.8(109) TestFlight 업로드 / 기기 확인 필요
 - 2026-12-07 — 설정 화면 섹션 재배치(Alarms·Home bases·Flight duty·…·About), 1.0.8(108) TestFlight 업로드 / 기기 확인 필요(Roster·Briefing 정리, iFlight→Settings, 통계 시트)
 - 2026-12-07 — UI 중복 정리: Roster 시계 카드 단순화, Briefing 카드 병합(zones 카드·Next alarm 줄 제거), iFlight 탭 제거→Settings 항목+Briefing 편조 카드, 통계는 Roster 툴바 시트, 레스트 고급 설정 접기 / 기기 확인·업로드 안 함
 - 2026-12-06 — 레스트 계획에 서비스 간격·크루 그룹(A/B/C) 추가, Live Activity 리마인더 레이아웃(줄어드는 바), 쇼업 섹션 분리, 1.0.8(107) TestFlight 업로드 / 기기 확인 필요(레스트 UI·Live Activity·위젯)

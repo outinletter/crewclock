@@ -8,6 +8,11 @@ struct SettingsView: View {
     @State private var confirmingReset = false
     @State private var editingDocument: DocumentItem?
 
+    private var iflightStatus: String {
+        if let at = IFlightModel.loadCache().syncedAt { return "Last saved \(at.formatted(date: .abbreviated, time: .shortened))" }
+        return "Sign in to download crew lists"
+    }
+
     struct PresetTarget: Identifiable {
         let group: PresetGroup
         let preset: Preset
@@ -21,6 +26,24 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink { IFlightView(embedded: true) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.3.fill").font(.title3).foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(Color.ccBlue, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("iFlight crew sync").font(.headline).foregroundStyle(Color.ccInk)
+                                Text(iflightStatus).font(.subheadline).foregroundStyle(Color.ccMuted).lineLimit(2)
+                            }
+                        }
+                        .frame(minHeight: 52)
+                    }
+                } footer: {
+                    Text("Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card.")
+                }
+                .plainRow()
+
                 Section {
                     LabeledContent {
                         Text(AlarmEngine.authorized ? "Allowed" : (AlarmEngine.undetermined ? "Not requested yet" : "Not allowed"))
@@ -102,15 +125,6 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Display")
-                }
-                .plainRow()
-
-                Section {
-                    NavigationLink { IFlightView(embedded: true) } label: { Label("iFlight crew sync", systemImage: "person.3") }
-                } header: {
-                    Text("Crew data")
-                } footer: {
-                    Text("Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card.")
                 }
                 .plainRow()
 

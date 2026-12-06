@@ -27,11 +27,14 @@ struct FlightCrewCard: View {
                                 .frame(width: 40, height: 28)
                                 .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
                                 .foregroundStyle(Color.ccBlue)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
-                                Text("\(c.crewId) · \(c.rank) · \(c.workType)").font(.caption).foregroundStyle(Color.ccMuted)
+                            Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccInk)
+                                Text(c.workType).font(.caption).foregroundStyle(Color.ccMuted)
                             }
-                            Spacer()
+                            .fixedSize()
                         }
                     }
                 }
