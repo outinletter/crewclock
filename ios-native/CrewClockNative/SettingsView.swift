@@ -54,18 +54,32 @@ struct SettingsView: View {
                             Text("Flight and reminder times use Z instead of airport-local time").font(.caption).foregroundStyle(Color.ccMuted)
                         }
                     }
+                } header: {
+                    Text("Duty display")
+                }
+                .plainRow()
+
+                Section {
                     Stepper(value: Binding(get: { store.settings.reportMinutes }, set: { v in update { $0.reportMinutes = v } }),
                             in: 0...300, step: 5) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Show-up time before departure")
-                            Text(store.settings.reportMinutes == 0 ? "Off" : Fmt.short(store.settings.reportMinutes))
-                                .font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
+                            Text("Show-up time")
+                            Text(store.settings.reportMinutes == 0 ? "Off" : "\(Fmt.short(store.settings.reportMinutes)) before departure")
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        ForEach([60, 75, 90, 120], id: \.self) { m in
+                            Button(Fmt.short(m)) { update { $0.reportMinutes = m } }
+                                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                .tint(store.settings.reportMinutes == m ? Color.ccBlue : Color.ccMuted)
+                                .frame(minHeight: 44)
                         }
                     }
                 } header: {
-                    Text("Duty display")
+                    Text("Show-up")
                 } footer: {
-                    Text("Report time and FDP (report to arrival of this flight) appear on the Briefing card. Check your operator's limits; this is not an official calculation.")
+                    Text("Show-up (report) time and FDP to arrival appear on the Briefing card. Check your operator's limits; this is not an official calculation.")
                 }
                 .plainRow()
 

@@ -457,7 +457,7 @@ final class AppStore {
 
     /// Splits the time between `after` minutes past departure and `before`
     /// minutes ahead of arrival into equal periods, rounded to five minutes.
-    static func restPeriods(dep: Date, arr: Date, periods: Int, after: Int, before: Int) throws -> [(start: Date, end: Date)] {
+    static func restPeriods(dep: Date, arr: Date, periods: Int, after: Int, before: Int, service: Int = 0) throws -> [(start: Date, end: Date)] {
         func five(_ t: Date, up: Bool) -> Date {
             let seconds = t.timeIntervalSince1970
             var minutes = floor(seconds / 60)
@@ -469,14 +469,17 @@ final class AppStore {
         let end = five(arr.addingTimeInterval(-Double(before) * 60), up: false)
         let total = Int(end.timeIntervalSince(start) / 60)
         guard (2...4).contains(periods) else { throw AppError("Choose 2 to 4 rest periods.") }
-        guard total >= periods * 20 else { throw AppError("Not enough flight time for these rest periods.") }
-        func edge(_ i: Int) -> Date {
-            if i == 0 { return start }
-            if i == periods { return end }
-            let raw = start.timeIntervalSince1970 + Double(total * 60 * i / periods)
-            return Date(timeIntervalSince1970: (raw / 300).rounded() * 300)
+        let gaps = service * (periods - 1)
+        guard total - gaps >= periods * 20 else { throw AppError("Not enough flight time for these rest periods.") }
+        let slot = Double(total - gaps) / Double(periods)
+        func round5(_ minutes: Double) -> Date {
+            Date(timeIntervalSince1970: ((start.timeIntervalSince1970 + minutes * 60) / 300).rounded() * 300)
         }
-        return (0..<periods).map { (edge($0), edge($0 + 1)) }
+        return (0..<periods).map { i in
+            let from = i == 0 ? start : round5(slot * Double(i) + Double(service * i))
+            let to = i == periods - 1 ? end : round5(slot * Double(i + 1) + Double(service * i))
+            return (from, to)
+        }
     }
 
     func restPlan(_ f: Flight, _ config: RestConfig) throws -> RestPlan {
@@ -485,14 +488,15 @@ final class AppStore {
         let count = config.periods
         let mine = min(max(config.mine, 0), count - 1)
         let periods = try Self.restPeriods(dep: f.departure.addingTimeInterval(delay), arr: arrival.addingTimeInterval(delay),
-                                           periods: count, after: config.after, before: config.before)
+                                           periods: count, after: config.after, before: config.before, service: config.service)
         var marks: [Date: String] = [:]
         if config.all {
             for i in 0..<count { marks[periods[i].start] = "Rest \(i + 1)/\(count) starts" }
             marks[periods[count - 1].end] = "Rest \(count)/\(count) ends"
         }
-        marks[periods[mine].start] = "My rest starts (\(mine + 1)/\(count))"
-        marks[periods[mine].end] = "My rest ends (\(mine + 1)/\(count))"
+        let tag = config.group.isEmpty ? "" : " · Group \(config.group)"
+        marks[periods[mine].start] = "My rest starts (\(mine + 1)/\(count))\(tag)"
+        marks[periods[mine].end] = "My rest ends (\(mine + 1)/\(count))\(tag)"
         let now = Date()
         let records = marks.keys.filter { $0 > now }.sorted().map { t in
             AlarmRecord(id: "rest_\(f.id)_\(Int(t.timeIntervalSince1970 / 60))",

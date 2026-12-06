@@ -94,6 +94,25 @@ struct RestConfig: Codable, Equatable {
     var mine = 0
     var delay = 0
     var all = false
+    /// Minutes between consecutive rest periods (passenger service / handover). 0 = back to back.
+    var service = 0
+    /// Crew rest group label (e.g. A, B, C), shown on the alarms.
+    var group = ""
+}
+
+extension RestConfig {
+    enum CodingKeys: String, CodingKey { case periods, after, before, mine, delay, all, service, group }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        periods = try c.decodeIfPresent(Int.self, forKey: .periods) ?? 2
+        after = try c.decodeIfPresent(Int.self, forKey: .after) ?? 30
+        before = try c.decodeIfPresent(Int.self, forKey: .before) ?? 60
+        mine = try c.decodeIfPresent(Int.self, forKey: .mine) ?? 0
+        delay = try c.decodeIfPresent(Int.self, forKey: .delay) ?? 0
+        all = try c.decodeIfPresent(Bool.self, forKey: .all) ?? false
+        service = try c.decodeIfPresent(Int.self, forKey: .service) ?? 0
+        group = try c.decodeIfPresent(String.self, forKey: .group) ?? ""
+    }
 }
 
 enum PresetGroup: String, Codable, CaseIterable, Identifiable {

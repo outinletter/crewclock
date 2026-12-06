@@ -277,6 +277,15 @@ struct RestPlannerCard: View {
         segments("My rest", values: Array(1...cfg.periods), selection: cfg.mine + 1) { v in set(f) { $0.mine = v - 1 } }
         stepper("Start after departure", cfg.after, range: 0...180) { v in set(f) { $0.after = v } }
         stepper("End before arrival", cfg.before, range: 0...180) { v in set(f) { $0.before = v } }
+        stepper("Service gap between rests", cfg.service, range: 0...60) { v in set(f) { $0.service = v } }
+        HStack {
+            Text("Crew rest group").foregroundStyle(Color.ccInk)
+            Spacer()
+            Picker("Crew rest group", selection: Binding(get: { cfg.group }, set: { v in set(f) { $0.group = v } })) {
+                Text("None").tag(""); Text("A").tag("A"); Text("B").tag("B"); Text("C").tag("C")
+            }
+            .pickerStyle(.segmented).frame(maxWidth: 200)
+        }
         stepper("Departure delay", cfg.delay, range: -60...600, signed: true) { v in set(f) { $0.delay = v } }
         Toggle("Alarm at every changeover", isOn: Binding(get: { cfg.all }, set: { v in set(f) { $0.all = v } }))
             .foregroundStyle(Color.ccInk)

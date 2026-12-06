@@ -102,6 +102,7 @@ struct CrewNextAlarmAttributes: ActivityAttributes {
     var flightDeparture: Date?
     var totalSeconds: Int? = nil
     var stops: [CrewTimelineStop]? = nil
+    var isReminder: Bool? = nil
   }
   var alarmID: String
 }

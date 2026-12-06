@@ -435,7 +435,8 @@ final class SurfaceHub {
         }
         let upcoming = payload.alarms.filter { $0.date > Date() }
         let candidate = upcoming.filter { $0.flightDeparture != nil }.min { $0.at < $1.at } ?? payload.next
-        let start = candidate.map { displayStart(for: $0) }
+        // Flight alarms appear from 09:00 the day before; reminders and personal alarms show immediately.
+        let start = candidate.map { $0.flightDeparture == nil ? Date.distantPast : displayStart(for: $0) }
         let next: CrewSurfaceAlarm? = (start.map { Date() >= $0 } == true) ? candidate : nil
         timer?.invalidate()
         let refresh: Date? = {
@@ -458,7 +459,8 @@ final class SurfaceHub {
                   stops: alarm.flightDeparture.map { dep in
                       payload.alarms.filter { $0.flightDeparture == dep }.sorted { $0.at < $1.at }
                           .map { CrewTimelineStop(label: $0.label, date: $0.date) }
-                  })
+                  },
+                  isReminder: alarm.flightDeparture == nil)
         }
         for activity in Activity<CrewNextAlarmAttributes>.activities {
             if !enabled || !payload.allowed || next?.id != activity.attributes.alarmID {

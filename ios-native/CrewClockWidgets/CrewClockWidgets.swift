@@ -208,6 +208,32 @@ struct CrewFlightCardWidget: Widget {
     .supportedFamilies([.systemLarge])
   }
 }
+/// Repeating reminder / personal alarm: label, time and a bar that shrinks as the remaining time runs down.
+struct CrewReminderLiveView<Icon: View>: View {
+  let state: CrewNextAlarmAttributes.ContentState
+  let icon: Icon
+  var body: some View {
+    HStack(alignment: .center, spacing: 12) {
+      icon
+      VStack(alignment: .leading, spacing: 4) {
+        Text(state.label).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        HStack(spacing: 4) {
+          Text("\(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm")) · -")
+          CrewRemainingTime(date: state.date)
+        }
+        .font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(.primary.opacity(0.82))
+        let total = TimeInterval(state.totalSeconds ?? 3600)
+        let start = min(Date(), state.date.addingTimeInterval(-total))
+        if state.date > Date() {
+          ProgressView(timerInterval: start...state.date, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+            .tint(.blue)
+        }
+      }
+    }
+    .environment(\.timeZone, TimeZone(identifier: state.zone) ?? TimeZone(secondsFromGMT: 0)!)
+  }
+}
+
 struct CrewNextAlarmActivity: Widget {
   private func appIcon(size: CGFloat, cornerRadius: CGFloat) -> some View {
     Image("WidgetAppIcon")
@@ -224,6 +250,7 @@ struct CrewNextAlarmActivity: Widget {
   }
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: CrewNextAlarmAttributes.self) { context in
+      Group { if context.state.isReminder == true { CrewReminderLiveView(state: context.state, icon: appIcon(size: 45, cornerRadius: 10)) } else {
       HStack(alignment: .center, spacing: 12) {
         appIcon(size: 45, cornerRadius: 10)
 
@@ -267,6 +294,7 @@ struct CrewNextAlarmActivity: Widget {
           }
         }
       }
+      } }
       .padding(.vertical, 10)
       .padding(.horizontal, 12)
       .environment(\.timeZone, TimeZone(identifier: context.state.zone) ?? TimeZone(secondsFromGMT: 0)!)
