@@ -188,8 +188,8 @@ struct BriefingView: View {
         .background {
             ZStack {
                 if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill()
-                    LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                    Image(uiImage: photo).resizable().scaledToFill().blur(radius: 4).scaleEffect(1.06)
+                    LinearGradient(colors: [.black.opacity(0.42), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                 } else {
                     LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
                 }

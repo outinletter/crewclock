@@ -66,14 +66,14 @@ struct CrewNextAlarmView: View {
       }
     } else {
       VStack(alignment: .leading, spacing: 5) {
-        Label("CrewClock", systemImage: "alarm.fill").font(.caption).foregroundStyle(.blue)
-          .frame(maxWidth: .infinity, alignment: family == .systemSmall ? .leading : .center)
-        if entry.payload.allowed, let next = primary {
-          if family == .systemSmall {
-            CrewSmallFlightView(payload: entry.payload, alarm: next)
-          } else {
-            CrewMediumFlightView(payload: entry.payload, alarm: next, now: entry.date)
-          }
+        if !(entry.payload.allowed && ((family == .systemSmall && entry.payload.departureAirport != nil) || primary != nil)) {
+          Label("CrewClock", systemImage: "alarm.fill").font(.caption).foregroundStyle(.blue)
+            .frame(maxWidth: .infinity, alignment: family == .systemSmall ? .leading : .center)
+        }
+        if entry.payload.allowed, family == .systemSmall, entry.payload.departureAirport != nil {
+          CrewSmallFlightView(payload: entry.payload, now: entry.date)
+        } else if entry.payload.allowed, let next = primary {
+          CrewMediumFlightView(payload: entry.payload, alarm: next, now: entry.date)
         } else {
           Text(entry.payload.allowed ? entry.payload.tr("No upcoming reservation", "예정된 예약 없음") : entry.payload.tr("Open CrewClock to check alarms", "CrewClock을 열어 알람을 확인하세요")).font(.caption)
         }
@@ -83,7 +83,7 @@ struct CrewNextAlarmView: View {
   var body: some View {
     if family == .systemLarge {
       CrewLargeFlightView(payload: entry.payload, now: entry.date).widgetURL(URL(string: "crewclock://briefing"))
-    } else if family == .systemMedium || family == .systemSmall, entry.payload.allowed, primary != nil {
+    } else if entry.payload.allowed, (family == .systemMedium && primary != nil) || (family == .systemSmall && entry.payload.departureAirport != nil) {
       content.foregroundStyle(Color.primary).widgetURL(URL(string: "crewclock://briefing"))
         .containerBackground(for: .widget) {
           LinearGradient(colors: [Color.blue.opacity(0.28), Color.blue.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -98,7 +98,20 @@ struct CrewNextAlarmView: View {
 }
 struct CrewSmallFlightView: View {
   let payload: CrewSurfacePayload
-  let alarm: CrewSurfaceAlarm
+  let now: Date
+  /// Next alarm in order; once all have passed the departure time, then the arrival time after departure.
+  private var info: (label: String, time: String, icon: String, date: Date?) {
+    if let a = payload.alarms.filter({ $0.flightDeparture != nil && $0.date > now }).min(by: { $0.at < $1.at }) {
+      return (a.label, a.clockText, "alarm.fill", a.date)
+    }
+    if let at = payload.departureAt, Date(timeIntervalSince1970: at) > now {
+      return (payload.tr("Departure", "출발"), payload.departureTime ?? "—", "airplane.departure", Date(timeIntervalSince1970: at))
+    }
+    if let at = payload.arrivalAt, Date(timeIntervalSince1970: at) > now {
+      return (payload.tr("Arrival", "도착"), payload.arrivalTime ?? "—", "airplane.arrival", Date(timeIntervalSince1970: at))
+    }
+    return (payload.tr("Departure", "출발"), payload.departureTime ?? "—", "airplane.departure", nil)
+  }
   var body: some View {
     let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
     VStack(alignment: .leading, spacing: 5) {
@@ -122,13 +135,13 @@ struct CrewSmallFlightView: View {
         }
       }
       Spacer(minLength: 0)
-      VStack(alignment: .leading, spacing: 0) {
-        Text(alarm.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(info.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         HStack(spacing: 4) {
-          Image(systemName: "alarm.fill").font(.system(size: 11)).foregroundStyle(.blue)
-          Text(alarm.clockText).font(.system(size: 15, weight: .bold)).monospacedDigit()
+          Image(systemName: info.icon).font(.system(size: 11)).foregroundStyle(.blue)
+          Text(info.time).font(.system(size: 15, weight: .bold)).monospacedDigit().lineLimit(1).fixedSize()
           Spacer(minLength: 0)
-          CrewRemainingTime(date: alarm.date, width: 52).font(.system(size: 11, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+          if let target = info.date { CrewRemainingTime(date: target, width: 50).font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1) }
         }
       }
       .padding(.horizontal, 8).padding(.vertical, 4)
@@ -195,12 +208,72 @@ struct CrewCityBackground: View {
   }
 }
 
+struct CrewBarNode: Hashable { var time: String; var label: String; var date: Date }
+
+/// Alarms and departure on one bar with the current time as a marker; after departure it becomes departure → arrival.
+struct CrewProgressBar: View {
+  let payload: CrewSurfacePayload
+  let now: Date
+  private var departure: Date? { payload.departureAt.map { Date(timeIntervalSince1970: $0) } }
+  private var arrival: Date? { payload.arrivalAt.map { Date(timeIntervalSince1970: $0) } }
+  private var nodes: [CrewBarNode] {
+    if let dep = departure, dep <= now, let arr = arrival, arr > dep {
+      return [CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departed", "출발"), date: dep),
+              CrewBarNode(time: payload.arrivalTime ?? "—", label: payload.tr("Arrival", "도착"), date: arr)]
+    }
+    var list = payload.alarms.filter { $0.flightDeparture != nil }.sorted { $0.at < $1.at }
+      .map { CrewBarNode(time: $0.clockText, label: $0.label, date: $0.date) }
+    if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
+    let firstFuture = list.firstIndex { $0.date > now } ?? list.count
+    let start = max(0, firstFuture - 1)
+    return Array(list[start...].prefix(5))
+  }
+  private func progress(_ n: [CrewBarNode]) -> Double {
+    guard n.count > 1 else { return 0 }
+    if now <= n[0].date { return 0 }
+    if now >= n[n.count - 1].date { return Double(n.count - 1) }
+    let i = n.lastIndex { $0.date <= now } ?? 0
+    let span = n[i + 1].date.timeIntervalSince(n[i].date)
+    return Double(i) + (span > 0 ? now.timeIntervalSince(n[i].date) / span : 0)
+  }
+  var body: some View {
+    let n = nodes
+    let p = progress(n)
+    VStack(spacing: 4) {
+      GeometryReader { geo in
+        let w = geo.size.width, cnt = Double(max(n.count, 1))
+        let x: (Double) -> CGFloat = { CGFloat(($0 + 0.5) / cnt) * w }
+        ZStack(alignment: .leading) {
+          Capsule().fill(Color.white.opacity(0.3)).frame(width: max(0, x(cnt - 1) - x(0)), height: 3).offset(x: x(0))
+          Capsule().fill(Color.blue).frame(width: max(0, x(p) - x(0)), height: 3).offset(x: x(0))
+          ForEach(Array(n.enumerated()), id: \.offset) { i, _ in
+            Circle().fill(Double(i) <= p ? Color.blue : Color.white.opacity(0.7)).frame(width: 9, height: 9).offset(x: x(Double(i)) - 4.5)
+          }
+          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            .padding(5).background(Color.blue, in: Circle()).overlay(Circle().stroke(.white, lineWidth: 1.5))
+            .offset(x: x(p) - 11)
+        }
+        .frame(height: geo.size.height, alignment: .center)
+      }
+      .frame(height: 24)
+      HStack(alignment: .top, spacing: 0) {
+        ForEach(Array(n.enumerated()), id: \.offset) { i, node in
+          VStack(spacing: 1) {
+            Text(node.time).font(.system(size: 17, weight: .bold)).monospacedDigit().opacity(node.date < now ? 0.6 : 1)
+            Text(node.label).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6).opacity(0.8)
+          }
+          .frame(maxWidth: .infinity)
+        }
+      }
+    }
+  }
+}
+
 struct CrewLargeFlightView: View {
   let payload: CrewSurfacePayload
   let now: Date
   var body: some View {
     let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
-    let stops = payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.sorted { $0.at < $1.at }.prefix(4)
     VStack(alignment: .leading, spacing: 6) {
       HStack {
         Text(payload.flightNumber ?? payload.flight).font(.system(size: 17, weight: .bold))
@@ -243,18 +316,7 @@ struct CrewLargeFlightView: View {
         }
       }
       Divider().overlay(Color.white.opacity(0.4))
-      if stops.isEmpty {
-        Text(payload.tr("No upcoming alarms", "예정된 알람 없음")).font(.system(size: 14)).opacity(0.8)
-      } else {
-        ForEach(Array(stops.enumerated()), id: \.element.id) { i, a in
-          HStack {
-            Circle().fill(i == 0 ? Color.blue : Color.white.opacity(0.5)).frame(width: i == 0 ? 9 : 6, height: i == 0 ? 9 : 6)
-            Text(a.clockText).font(.system(size: 15, weight: i == 0 ? .bold : .semibold)).monospacedDigit()
-            Text(a.label).font(.system(size: 14, weight: i == 0 ? .semibold : .regular)).lineLimit(1)
-            Spacer()
-          }.opacity(i == 0 ? 1 : 0.85)
-        }
-      }
+      CrewProgressBar(payload: payload, now: now).padding(.top, 4)
       Spacer(minLength: 0)
     }
     .foregroundStyle(.white)
