@@ -159,3 +159,14 @@
 "Delete all %lld flights, their flight alarms and preparation lists? This cannot be undone." = "비행 %lld건과 연결된 알람, 준비 목록을 모두 삭제할까요? 되돌릴 수 없습니다.";
 "%lld days" = "%lld일";
 "Flights (%lld)" = "비행 (%lld)";
+"Operating crew" = "운항 편조";
+"Positioning" = "탑승 이동";
+"Report %@" = "보고 %@";
+"FLIGHTS" = "비행";
+"AIRPORTS" = "공항";
+"KM" = "km";
+"BLOCK" = "블록";
+"This month" = "이번 달";
+"This year" = "올해";
+"%lld flights" = "%lld회";
+"My flights" = "내 비행";

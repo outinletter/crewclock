@@ -194,7 +194,7 @@ struct BriefingView: View {
                     LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .environment(\.colorScheme, photo == nil ? colorScheme : .dark)
     }

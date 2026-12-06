@@ -47,7 +47,7 @@ struct FlightStats {
 struct FlightMapCard: View {
     let flights: [Flight]
     let title: String
-    let subtitle: String
+    let subtitle: LocalizedStringKey
     let home: String
 
     /// Longitude of the base station; the map is centred on it so Europe falls to the left and the Americas to the right.
@@ -60,8 +60,18 @@ struct FlightMapCard: View {
         return d
     }
 
+    /// Vertical extent fitted to the airports actually flown, so the map is not mostly empty.
+    private var latRange: (top: Double, span: Double) {
+        let lats = flights.flatMap { [$0.from, $0.to] }.compactMap { AirportCoords.point($0)?.lat }
+        guard let lo = lats.min(), let hi = lats.max() else { return (80, 140) }
+        var top = min(80, hi + 14), bottom = max(-60, lo - 14)
+        if top - bottom < 45 { let mid = (top + bottom) / 2; top = min(80, mid + 22.5); bottom = max(-60, top - 45) }
+        return (top, max(45, top - bottom))
+    }
+
     private func project(_ p: (lat: Double, lon: Double), _ size: CGSize) -> CGPoint {
-        CGPoint(x: (wrapped(p.lon) + 180) / 360 * size.width, y: (80 - p.lat) / 140 * size.height)
+        let r = latRange
+        return CGPoint(x: (wrapped(p.lon) + 180) / 360 * size.width, y: (r.top - p.lat) / r.span * size.height)
     }
 
     private var routes: [(String, String)] {
@@ -140,7 +150,7 @@ struct FlightMapCard: View {
                 stat(stats.km.formatted(), "KM")
                 stat(stats.blockText, "BLOCK")
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 10).padding(.horizontal, 6)
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.4, green: 0.65, blue: 1).opacity(0.6), lineWidth: 1.5))
         }
         .accessibilityElement(children: .ignore)
@@ -151,10 +161,10 @@ struct FlightMapCard: View {
                     in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 18, weight: .bold).monospacedDigit()).foregroundStyle(.white)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.system(size: 17, weight: .bold).monospacedDigit()).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.5)
             Text(label).font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity)
@@ -195,8 +205,9 @@ struct FlightStatsSection: View {
             Text("Month").tag(0); Text("Year").tag(1); Text("All time").tag(2)
         }
         .pickerStyle(.segmented).cardRow()
-        Toggle("Include planned flights", isOn: $includePlanned).cardRow()
+        Toggle("Include planned flights", isOn: $includePlanned).padding(.horizontal, 4).cardRow()
         FlightMapCard(flights: scoped, title: title, subtitle: "My flights", home: store.home).cardRow()
+            .task(id: renderKey) { render() }
         summary.cardRow()
         if let image {
             ShareLink(item: Image(uiImage: image), preview: SharePreview("CrewClock flight map", image: Image(uiImage: image))) {
@@ -204,7 +215,6 @@ struct FlightStatsSection: View {
             }
             .buttonStyle(.borderedProminent).cardRow()
         }
-        Color.clear.frame(height: 0).task(id: renderKey) { render() }
     }
 
     private var renderKey: String { "\(period)-\(includePlanned)-\(scoped.count)-\(title)" }
@@ -239,7 +249,7 @@ struct FlightStatsSection: View {
         .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func row(_ label: String, _ value: String, _ detail: String) -> some View {
+    private func row(_ label: LocalizedStringKey, _ value: String, _ detail: LocalizedStringKey) -> some View {
         HStack {
             Text(label).font(.subheadline)
             Spacer()
@@ -252,11 +262,20 @@ struct FlightStatsSection: View {
 /// Statistics as its own screen (opened from the Roster toolbar).
 struct FlightStatsScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppStore.self) private var store
     let day: Date
     let dayFlights: [Flight]
+    /// Flight closest to the current date (past or upcoming); statistics open on its month, year and route.
+    private var nearest: Flight? {
+        let now = Date()
+        return store.flights.min { abs($0.departure.timeIntervalSince(now)) < abs($1.departure.timeIntervalSince(now)) }
+    }
     var body: some View {
         NavigationStack {
-            List { FlightStatsSection(day: day, dayFlights: dayFlights) }
+            List {
+                if let f = nearest { FlightStatsSection(day: f.departure, dayFlights: [f]) }
+                else { FlightStatsSection(day: day, dayFlights: dayFlights) }
+            }
                 .listStyle(.insetGrouped).scrollContentBackground(.hidden).screenBackground()
                 .navigationTitle("Flight statistics")
                 .navigationBarTitleDisplayMode(.inline)

@@ -20,23 +20,34 @@ struct FlightCrewCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Crew · \(flight.number)")
-                    ForEach(crew) { c in
-                        HStack(spacing: 10) {
-                            Text(c.pic.isEmpty ? c.rank : c.pic)
-                                .font(.caption.weight(.bold).monospaced())
-                                .frame(width: 40, height: 28)
-                                .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
-                                .foregroundStyle(Color.ccBlue)
-                            Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            (Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
-                             + Text(c.workType.isEmpty ? "" : " (\(c.workType))").font(.caption).foregroundColor(Color.ccMuted))
-                                .fixedSize()
-                        }
+                    ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
+                        if i > 0 { Divider() }
+                        CrewRow(crew: c)
                     }
                 }
             }
         }
+    }
+}
+
+/// One crew line: position badge, name (with Korean name when synced), right-aligned ID and duty type.
+struct CrewRow: View {
+    let crew: IFlightCrew
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(crew.pic.isEmpty ? crew.rank : crew.pic)
+                .font(.caption.weight(.bold).monospaced())
+                .frame(width: 40, height: 28)
+                .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
+                .foregroundStyle(Color.ccBlue)
+            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+             + Text((crew.localName?.isEmpty == false) ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
+             + Text(crew.workType.isEmpty ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
+                .fixedSize()
+        }
+        .frame(minHeight: 44)
     }
 }

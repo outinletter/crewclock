@@ -11,6 +11,7 @@ private let portalURL = URL(string: "https://iflightke.ibsplc.aero/iflight-cwp/w
 struct IFlightCrew: Codable, Hashable, Identifiable {
     var id: String { crewId + rank }
     let name, crewId, rank, pic, workType, role: String
+    var localName: String? = nil
 }
 
 struct IFlightDuty: Codable, Hashable, Identifiable {
@@ -220,12 +221,14 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     static func parseCrew(_ json: Any) -> [IFlightCrew] {
         guard let list = (json as? [String: Any])?["cwpCrewDetailsDTOList"] as? [[String: Any]] else { return [] }
         return list.map {
-            IFlightCrew(name: "\($0["lastName"] as? String ?? "") \($0["firstName"] as? String ?? "")",
+            let local = $0.values.compactMap { $0 as? String }.first { v in v.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } }
+            return IFlightCrew(name: "\($0["lastName"] as? String ?? "") \($0["firstName"] as? String ?? "")",
                         crewId: $0["crewIdentifier"] as? String ?? "",
                         rank: $0["overridenRank"] as? String ?? $0["rankCode"] as? String ?? "",
                         pic: $0["picCode"] as? String ?? "",
                         workType: $0["workType"] as? String ?? "",
-                        role: ($0["crewRole"] as? [String] ?? []).joined(separator: ","))
+                        role: ($0["crewRole"] as? [String] ?? []).joined(separator: ","),
+                        localName: local?.trimmingCharacters(in: .whitespaces))
         }
     }
 }
@@ -279,6 +282,19 @@ struct IFlightView: View {
                     PortalWebView(webView: model.webView)
                     IFlightSyncBar(model: model)
                 } else {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Color.ccMuted)
+                        TextField("Flight, airport or crew", text: $search)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        if !search.isEmpty {
+                            Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.ccMuted) }
+                                .frame(minWidth: 44, minHeight: 44)
+                                .accessibilityLabel("Clear")
+                        }
+                    }
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 20).padding(.bottom, 4)
                     List {
                         Section {
                             IFlightStatusLine(model: model).cardRow()
@@ -305,8 +321,6 @@ struct IFlightView: View {
                 }
             }
             .screenBackground()
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Flight, airport or crew")
-            .onChange(of: search) { _, new in if !new.isEmpty { mode = 1 } }
             .navigationTitle("iFlight crew sync")
             .toolbarTitleDisplayMode(.inline)
         .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
@@ -371,58 +385,55 @@ private struct IFlightSyncBar: View {
 
 private struct IFlightCard: View {
     let duty: IFlightDuty
+    private var operating: [IFlightCrew] { duty.crew.filter { $0.workType == "FLY" } }
+    private var others: [IFlightCrew] { duty.crew.filter { $0.workType != "FLY" } }
     var body: some View {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
-                    Spacer()
-                    Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated)))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
-                }
-                if !duty.text.isEmpty {
-                    Text(duty.text).font(.headline.monospacedDigit()).foregroundStyle(Color.ccInk)
-                }
-                HStack(spacing: 14) {
-                    if !duty.reportTime.isEmpty { Label("Report \(duty.reportTime)", systemImage: "clock") }
-                    if !duty.aircraft.isEmpty { Label(duty.aircraft, systemImage: "airplane") }
-                    if !duty.route.isEmpty { Label(duty.route, systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-                }
-                .font(.caption).foregroundStyle(Color.ccMuted).lineLimit(1)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
+                Spacer()
+                Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated)))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color.ccBlueSoft, in: Capsule())
+            }
+            if !duty.text.isEmpty {
+                Text(duty.text).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccInk)
+            }
+            HStack(spacing: 8) {
+                if !duty.reportTime.isEmpty { chip("Report \(duty.reportTime)", "clock") }
+                if !duty.aircraft.isEmpty { chip(LocalizedStringKey(duty.aircraft), "airplane") }
+                if !duty.route.isEmpty { chip(LocalizedStringKey(duty.route), "point.topleft.down.to.point.bottomright.curvepath") }
+            }
+            if duty.crew.isEmpty {
+                Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
+            } else {
+                crewGroup("Operating crew", operating)
+                crewGroup("Positioning", others)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
 
-                Divider()
-                if duty.crew.isEmpty {
-                    Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
-                } else {
-                    VStack(spacing: 8) {
-                        ForEach(duty.crew) { c in
-                            HStack(spacing: 10) {
-                                Text(c.pic.isEmpty ? c.rank : c.pic)
-                                    .font(.caption.weight(.bold).monospaced())
-                                    .frame(width: 34, height: 24)
-                                    .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
-                                    .foregroundStyle(Color.ccBlue)
-                                Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                (Text(c.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
-                                 + Text(c.workType.isEmpty ? "" : " (\(c.workType))").font(.caption).foregroundColor(Color.ccMuted))
-                                    .fixedSize()
-                            }
-                        }
-                    }
+    private func chip(_ text: LocalizedStringKey, _ icon: String) -> some View {
+        Label(text, systemImage: icon).font(.caption.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Color.ccBlueSoft.opacity(0.7), in: Capsule())
+    }
+
+    @ViewBuilder private func crewGroup(_ title: LocalizedStringKey, _ list: [IFlightCrew]) -> some View {
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted).textCase(.uppercase)
+                    .padding(.bottom, 4)
+                ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
+                    if i > 0 { Divider() }
+                    CrewRow(crew: c).padding(.vertical, 8)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background {
-                ZStack {
-                    Color.ccBlueSoft
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.ccCard)
-                        .padding(14)
-                        .blur(radius: 18)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            }
+        }
     }
 }
