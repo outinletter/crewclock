@@ -255,20 +255,36 @@ struct CrewLargeFlightView: View {
     return text
   }
   private var nextAlarm: CrewSurfaceAlarm? { payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.min { $0.at < $1.at } }
+  /// Picks the fullest variant that fits the widget height; less important lines drop first.
   var body: some View {
+    ViewThatFits(in: .vertical) {
+      column(0, 1); column(1, 1); column(2, 1); column(3, 1); column(3, 0.85); column(3, 0.72); column(4, 0.72)
+    }
+    .foregroundStyle(.white)
+    .fontDesign(.monospaced)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .containerBackground(for: .widget) {
+      ZStack {
+        CrewCityBackground(code: payload.arrivalAirport ?? "")
+        LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+      }
+    }
+  }
+
+  @ViewBuilder private func column(_ level: Int, _ k: CGFloat) -> some View {
     let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 6 * k) {
       HStack {
         Text(payload.flightNumber ?? payload.flight).font(.system(size: 17, weight: .bold))
         Spacer()
         Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 13, weight: .semibold)).opacity(0.85)
       }
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(from).font(.system(size: 46, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
+        Text(from).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
         Spacer(minLength: 0)
         Image(systemName: "arrow.right").font(.system(size: 24, weight: .bold))
         Spacer(minLength: 0)
-        Text(to).font(.system(size: 46, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
+        Text(to).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
       }
       HStack {
         Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
@@ -276,7 +292,7 @@ struct CrewLargeFlightView: View {
       }.font(.system(size: 15, weight: .semibold)).opacity(0.95).lineLimit(1).minimumScaleFactor(0.7)
       HStack(alignment: .top, spacing: 6) {
         VStack(alignment: .leading, spacing: 1) {
-          Text(payload.departureTime ?? "—").font(.system(size: 30, weight: .bold)).monospacedDigit()
+          Text(payload.departureTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit()
         }
         Spacer(minLength: 0)
         if let n = nextAlarm {
@@ -288,36 +304,27 @@ struct CrewLargeFlightView: View {
         }
         Spacer(minLength: 0)
         VStack(alignment: .trailing, spacing: 1) {
-          Text(payload.arrivalTime ?? "—").font(.system(size: 30, weight: .bold)).monospacedDigit()
+          Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit()
         }
       }
       Divider().overlay(Color.white.opacity(0.4))
       CrewProgressBar(payload: payload, now: now).padding(.top, 4)
       VStack(alignment: .leading, spacing: 5) {
-        if let line = payload.reportLine { infoRow("person.badge.clock", line) }
-        if let line = localTimeLine { infoRow("clock", line) }
-        if let line = payload.restLine { infoRow("bed.double", line) }
+        if level <= 2, let line = payload.reportLine { infoRow("person.badge.clock", line) }
+        if level == 0, let line = localTimeLine { infoRow("clock", line) }
+        if level <= 1, let line = payload.restLine { infoRow("bed.double", line) }
       }
       .padding(.top, 6)
-      if let crew = payload.crewLines, !crew.isEmpty {
-        VStack(spacing: 6) {
+      if level <= 3, let crew = payload.crewLines, !crew.isEmpty {
+        VStack(spacing: 6 * k) {
           ForEach(crew, id: \.self) {
-            Text($0).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+            Text($0).font(.system(size: 17 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
               .frame(maxWidth: .infinity, alignment: .center)
           }
         }
         .padding(.top, 6)
       }
       Spacer(minLength: 0)
-    }
-    .foregroundStyle(.white)
-    .fontDesign(.monospaced)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .containerBackground(for: .widget) {
-      ZStack {
-        CrewCityBackground(code: payload.arrivalAirport ?? "")
-        LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-      }
     }
   }
 }

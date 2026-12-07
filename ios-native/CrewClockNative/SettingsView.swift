@@ -38,13 +38,12 @@ struct SettingsView: View {
                             }
                         }
                         .frame(minHeight: 52)
-                        .padding(.horizontal, 12).padding(.vertical, 4)
-                        .background(Color.ccBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.vertical, 4)
                     }
+                    .listRowBackground(Color.ccBlueSoft.opacity(0.6))
                 } footer: {
                     Text("Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card.")
                 }
-                .plainRow()
 
                 Section {
                     LabeledContent {
