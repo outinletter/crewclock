@@ -222,7 +222,7 @@ struct CrewProgressBar: View {
               CrewBarNode(time: payload.arrivalTime ?? "—", label: payload.tr("Arrival", "도착"), date: arr)]
     }
     let zone = payload.departureZone
-    var list = payload.alarms.filter { $0.flightDeparture != nil }.sorted { $0.at < $1.at }
+    var list = payload.alarms.filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }.sorted { $0.at < $1.at }
       .map { CrewBarNode(time: CrewSurfaceAlarm.format($0.date, zone: zone ?? $0.zone, pattern: "HH:mm"), label: $0.label, date: $0.date) }
     if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
     return CrewBarNode.window(list, now: now)
@@ -233,29 +233,6 @@ struct CrewProgressBar: View {
 struct CrewLargeFlightView: View {
   let payload: CrewSurfacePayload
   let now: Date
-  private func infoRow(_ icon: String, _ text: String) -> some View {
-    HStack(spacing: 6) {
-      Image(systemName: icon).font(.system(size: 14)).frame(width: 20).opacity(0.85)
-      Text(text).font(.system(size: 15, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-      Spacer(minLength: 0)
-    }
-  }
-  /// Current time at the arrival airport and its offset from the home base.
-  private var localTimeLine: String? {
-    guard let az = payload.arrivalZone, let tz = TimeZone(identifier: az), let code = payload.arrivalAirport else { return nil }
-    let local = CrewSurfaceAlarm.format(now, zone: az, pattern: "HH:mm")
-    var text = payload.tr("\(code) local \(local)", "\(code) 현지 \(local)")
-    if let hz = payload.homeZone, let home = TimeZone(identifier: hz) {
-      let diff = Double(tz.secondsFromGMT(for: now) - home.secondsFromGMT(for: now)) / 3600
-      if diff != 0 {
-        let d = diff == diff.rounded() ? String(Int(diff)) : String(format: "%.1f", diff)
-        text += payload.tr(" · \(payload.homeCode ?? "Base") \(diff > 0 ? "+" : "")\(d)h", " · \(payload.homeCode ?? "기준") 대비 \(diff > 0 ? "+" : "")\(d)시간")
-      }
-    }
-    return text
-  }
-  private var nextAlarm: CrewSurfaceAlarm? { payload.alarms.filter { $0.flightDeparture != nil && $0.date > now }.min { $0.at < $1.at } }
-  /// Picks the fullest variant that fits the widget height; less important lines drop first.
   var body: some View {
     ViewThatFits(in: .vertical) {
       column(0, 1); column(1, 1); column(2, 1); column(3, 1); column(3, 0.85); column(3, 0.72); column(4, 0.72)
@@ -290,39 +267,28 @@ struct CrewLargeFlightView: View {
         Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
         Text(payload.arrivalCity ?? "").frame(maxWidth: .infinity, alignment: .trailing)
       }.font(.system(size: 15, weight: .semibold)).opacity(0.95).lineLimit(1).minimumScaleFactor(0.7)
-      HStack(alignment: .top, spacing: 6) {
-        VStack(alignment: .leading, spacing: 1) {
-          Text(payload.departureTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit()
-        }
+      HStack(alignment: .center, spacing: 6) {
+        Text(payload.departureTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         Spacer(minLength: 0)
-        if let n = nextAlarm {
+        if let dep = payload.departureAt, let arr = payload.arrivalAt, arr > dep {
+          let m = Int((arr - dep) / 60)
           VStack(spacing: 1) {
-            Text(payload.tr("NEXT ALARM", "다음 알람")).font(.system(size: 12, weight: .bold)).opacity(0.85)
-            Text(timerInterval: now...n.date, countsDown: true, showsHours: true)
-              .font(.system(size: 18, weight: .bold)).monospacedDigit().multilineTextAlignment(.center).fixedSize()
-          }
+            Image(systemName: "airplane").font(.system(size: 14, weight: .bold))
+            Text(payload.tr("\(m / 60)h \(m % 60)m", "\(m / 60)시간 \(m % 60)분")).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+          }.opacity(0.9)
         }
         Spacer(minLength: 0)
-        VStack(alignment: .trailing, spacing: 1) {
-          Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit()
-        }
+        Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
       }
       Divider().overlay(Color.white.opacity(0.4))
       CrewProgressBar(payload: payload, now: now).padding(.top, 4)
-      VStack(alignment: .leading, spacing: 5) {
-        if level <= 2, let line = payload.reportLine { infoRow("person.badge.clock", line) }
-        if level == 0, let line = localTimeLine { infoRow("clock", line) }
-        if level <= 1, let line = payload.restLine { infoRow("bed.double", line) }
-      }
-      .padding(.top, 6)
+      if level <= 2, let line = payload.reportLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
+      if level <= 1, let line = payload.restLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
       if level <= 3, let crew = payload.crewLines, !crew.isEmpty {
-        VStack(spacing: 6 * k) {
-          ForEach(crew, id: \.self) {
-            Text($0).font(.system(size: 17 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
-              .frame(maxWidth: .infinity, alignment: .center)
-          }
+        ForEach(crew, id: \.self) {
+          Text($0).font(.system(size: 17 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
-        .padding(.top, 6)
       }
       Spacer(minLength: 0)
     }
