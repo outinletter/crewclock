@@ -178,7 +178,12 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                     list[i].crew = Self.parseCrew(json)
                 }
             }
-            let kept = cache.duties.filter { d in !ranges.contains { $0.contains(d.day) } && !list.contains { $0.id == d.id } }
+            // Keep crew already saved: past flights often return no crew (or vanish) on a later sync.
+            let old = Dictionary(cache.duties.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            for i in list.indices where list[i].crew.isEmpty { if let c = old[list[i].id]?.crew, !c.isEmpty { list[i].crew = c } }
+            let kept = cache.duties.filter { d in
+                !list.contains { $0.id == d.id } && (!ranges.contains { $0.contains(d.day) } || (d.day < .now && !d.crew.isEmpty))
+            }
             cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now)
             save()
             let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated)) }.joined(separator: ", ")
