@@ -43,6 +43,21 @@ struct FlightStats {
     var blockText: String { "\(blockMinutes / 60)h \(String(format: "%02d", blockMinutes % 60))m" }
 }
 
+/// Coarse, hand-simplified continent outlines (lon, lat) drawn as a static backdrop; bundled in code, no network.
+enum WorldOutline {
+    static let polygons: [[(Double, Double)]] = [
+        [(-168,66),(-162,70),(-141,70),(-125,70),(-108,68),(-95,72),(-82,68),(-80,63),(-93,60),(-94,57),(-82,53),(-79,57),(-77,62),(-70,60),(-62,57),(-56,52),(-65,47),(-60,46),(-67,44),(-70,42),(-74,40),(-76,35),(-81,31),(-80,26),(-82,27),(-84,30),(-89,30),(-94,29),(-97,26),(-97,22),(-94,18),(-90,21),(-87,21),(-88,16),(-83,15),(-83,10),(-79,9),(-77,8),(-80,7),(-85,10),(-87,13),(-92,15),(-97,16),(-105,20),(-109,25),(-113,31),(-115,30),(-110,23),(-117,32),(-121,35),(-124,40),(-124,47),(-128,51),(-134,57),(-140,60),(-150,60),(-155,57),(-163,55),(-158,58),(-165,61),(-166,64)],
+        [(-73,78),(-60,82),(-30,83),(-20,80),(-20,72),(-30,68),(-42,60),(-50,64),(-55,70),(-68,76)],
+        [(-77,8),(-72,12),(-62,10),(-52,5),(-50,0),(-44,-2),(-35,-5),(-39,-15),(-41,-22),(-48,-26),(-53,-34),(-58,-38),(-63,-41),(-65,-46),(-68,-52),(-70,-54),(-74,-50),(-73,-40),(-71,-30),(-70,-18),(-76,-14),(-81,-5),(-80,0),(-78,3)],
+        [(-17,21),(-10,30),(-6,36),(10,37),(11,33),(20,31),(32,31),(34,28),(38,20),(43,12),(51,12),(45,2),(40,-4),(40,-15),(35,-24),(32,-29),(27,-34),(20,-35),(17,-30),(12,-17),(13,-8),(9,-1),(9,4),(5,6),(-3,5),(-8,4),(-13,8),(-17,14)],
+        [(-9,37),(-9,43),(-2,44),(-5,48),(2,51),(8,54),(8,57),(11,56),(14,54),(22,55),(24,60),(30,60),(22,64),(18,60),(16,56),(12,58),(5,60),(5,62),(14,68),(25,71),(40,67),(44,68),(60,69),(70,73),(80,73),(100,77),(113,74),(140,72),(160,70),(180,69),(180,65),(170,60),(163,58),(156,51),(156,57),(142,59),(135,54),(141,52),(140,48),(131,43),(129,36),(126,35),(126,38),(121,40),(122,37),(119,35),(122,30),(120,24),(110,20),(108,16),(109,11),(105,9),(101,13),(100,8),(104,1),(98,8),(97,17),(92,22),(87,21),(80,15),(77,8),(73,17),(70,21),(66,25),(57,25),(56,27),(50,30),(48,29),(51,25),(56,26),(59,22),(52,16),(43,13),(35,28),(34,31),(36,36),(30,36),(26,38),(26,41),(23,40),(22,37),(19,41),(13,45),(16,41),(18,40),(16,38),(12,42),(8,44),(3,43),(-1,38),(-6,36)],
+        [(114,-22),(122,-18),(130,-12),(137,-12),(137,-16),(142,-11),(146,-19),(153,-26),(151,-34),(147,-38),(140,-38),(135,-34),(129,-32),(116,-35),(115,-30)],
+        [(-5,50),(1,51),(2,53),(-2,56),(-3,58),(-6,58),(-5,55),(-3,54),(-5,52)],
+        [(130,31),(135,34),(140,36),(142,40),(141,45),(145,44),(140,41),(138,37),(132,35)],
+        [(44,-25),(49,-15),(50,-13),(47,-25),(45,-25)]
+    ]
+}
+
 /// Route map card: arcs between airports on a dark graticule, with a stat strip.
 struct FlightMapCard: View {
     let flights: [Flight]
@@ -69,9 +84,9 @@ struct FlightMapCard: View {
         return (top, max(45, top - bottom))
     }
 
-    private func project(_ p: (lat: Double, lon: Double), _ size: CGSize) -> CGPoint {
+    private func project(_ p: (lat: Double, lon: Double), _ size: CGSize, wrap: Bool = true) -> CGPoint {
         let r = latRange
-        return CGPoint(x: (wrapped(p.lon) + 180) / 360 * size.width, y: (r.top - p.lat) / r.span * size.height)
+        return CGPoint(x: ((wrap ? wrapped(p.lon) : p.lon - centerLon) + 180) / 360 * size.width, y: (r.top - p.lat) / r.span * size.height)
     }
 
     private var routes: [(String, String)] {
@@ -110,6 +125,18 @@ struct FlightMapCard: View {
                 let size = geo.size
                 ZStack {
                     Path { p in
+                        for poly in WorldOutline.polygons {
+                            for shift in [-360.0, 0, 360] {
+                                for (i, c) in poly.enumerated() {
+                                    let pt = project((lat: c.1, lon: c.0 + shift), size, wrap: false)
+                                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                                }
+                                p.closeSubpath()
+                            }
+                        }
+                    }
+                    .fill(Color.white.opacity(0.13))
+                    Path { p in
                         for lon in stride(from: -150.0, through: 150, by: 30) {
                             let x = (wrapped(lon + (centerLon / 30).rounded() * 30) + 180) / 360 * size.width
                             p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: size.height))
@@ -144,6 +171,7 @@ struct FlightMapCard: View {
                 }
             }
             .aspectRatio(2.2, contentMode: .fit)
+            .clipped()
             HStack {
                 stat("\(stats.flights)", "FLIGHTS")
                 stat("\(stats.destinations)", "AIRPORTS")
@@ -206,15 +234,20 @@ struct FlightStatsSection: View {
         }
         .pickerStyle(.segmented).cardRow()
         Toggle("Include planned flights", isOn: $includePlanned).padding(.horizontal, 4).cardRow()
-        FlightMapCard(flights: scoped, title: title, subtitle: "My flights", home: store.home).cardRow()
+        FlightMapCard(flights: scoped, title: title, subtitle: "My flights", home: store.home)
+            .overlay(alignment: .topTrailing) {
+                if let image {
+                    ShareLink(item: Image(uiImage: image), preview: SharePreview("CrewClock flight map", image: Image(uiImage: image))) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Share picture")
+                    .padding(8)
+                }
+            }
+            .cardRow()
             .task(id: renderKey) { render() }
         summary.cardRow()
-        if let image {
-            ShareLink(item: Image(uiImage: image), preview: SharePreview("CrewClock flight map", image: Image(uiImage: image))) {
-                Label("Share picture", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent).cardRow()
-        }
     }
 
     private var renderKey: String { "\(period)-\(includePlanned)-\(scoped.count)-\(title)" }
