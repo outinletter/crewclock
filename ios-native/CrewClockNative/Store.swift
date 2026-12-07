@@ -466,16 +466,17 @@ final class AppStore {
     }
 
     /// Operating pilots from the iFlight crew cache: captains (P1/P2) and first officers (F1/F2).
+    /// Rows "C\tP1 NAME\tP2 NAME" / "F\t..." (tab-separated) so the widget can align them in columns.
     func crewLines(_ f: Flight) -> [String]? {
         let crew = IFlightModel.savedCrew(for: f).filter { $0.workType == "FLY" }
-        func names(_ prefix: String) -> String {
+        func names(_ prefix: String) -> [String] {
             crew.filter { $0.pic.hasPrefix(prefix) }.sorted { $0.pic < $1.pic }
-                .map { c in "\(c.pic) \(c.name)" + ((c.localName?.isEmpty == false) ? " (\(c.localName!))" : "") }.joined(separator: " · ")
+                .map { c in "\(c.pic) \(c.name)" + ((c.localName?.isEmpty == false) ? " (\(c.localName!))" : "") }
         }
         var lines: [String] = []
         let captains = names("P"), officers = names("F")
-        if !captains.isEmpty { lines.append("\(L("Captain")) \(captains)") }
-        if !officers.isEmpty { lines.append("\(L("First officer")) \(officers)") }
+        if !captains.isEmpty { lines.append((["C"] + captains).joined(separator: "\t")) }
+        if !officers.isEmpty { lines.append((["F"] + officers).joined(separator: "\t")) }
         return lines.isEmpty ? nil : lines
     }
 
@@ -520,16 +521,28 @@ final class AppStore {
     func restPlan(_ f: Flight, _ config: RestConfig) throws -> RestPlan {
         guard let arrival = f.arrival else { throw AppError("This flight has no arrival time.") }
         let delay = Double(config.delay) * 60
-        let count = config.periods
+        let periods: [(start: Date, end: Date)]
+        let manual = config.manual.map { $0.sorted { $0.start < $1.start } }
+        if let manual, !manual.isEmpty {
+            for p in manual {
+                guard p.end > p.start else { throw AppError("A rest must end after it starts.") }
+                guard p.start >= f.departure, p.end <= arrival.addingTimeInterval(max(delay, 0)) else { throw AppError("Rest times must be within the flight.") }
+            }
+            for i in manual.indices.dropFirst() where manual[i].start < manual[i - 1].end { throw AppError("Rest periods overlap.") }
+            periods = manual.map { ($0.start, $0.end) }
+        } else {
+            periods = try Self.restPeriods(dep: f.departure.addingTimeInterval(delay), arr: arrival.addingTimeInterval(delay),
+                                           periods: config.periods, after: config.after, before: config.before, service: config.service)
+        }
+        let count = periods.count
         let mine = min(max(config.mine, 0), count - 1)
-        let periods = try Self.restPeriods(dep: f.departure.addingTimeInterval(delay), arr: arrival.addingTimeInterval(delay),
-                                           periods: count, after: config.after, before: config.before, service: config.service)
         var marks: [Date: String] = [:]
         if config.all {
             for i in 0..<count { marks[periods[i].start] = "Rest \(i + 1)/\(count) starts" }
             marks[periods[count - 1].end] = "Rest \(count)/\(count) ends"
         }
-        let tag = config.group.isEmpty ? "" : " · Group \(config.group)"
+        let letter = String(UnicodeScalar(UInt8(65 + min(mine, 25))))
+        let tag = manual?.isEmpty == false ? " · Group \(letter)" : (config.group.isEmpty ? "" : " · Group \(config.group)")
         marks[periods[mine].start] = "My rest starts (\(mine + 1)/\(count))\(tag)"
         marks[periods[mine].end] = "My rest ends (\(mine + 1)/\(count))\(tag)"
         let now = Date()

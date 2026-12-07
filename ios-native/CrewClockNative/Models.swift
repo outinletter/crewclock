@@ -98,10 +98,17 @@ struct RestConfig: Codable, Equatable {
     var service = 0
     /// Crew rest group label (e.g. A, B, C), shown on the alarms.
     var group = ""
+    /// Rest periods typed in per crew group; nil = split the block evenly.
+    var manual: [ManualRest]? = nil
+}
+
+struct ManualRest: Codable, Equatable {
+    var start: Date
+    var end: Date
 }
 
 extension RestConfig {
-    enum CodingKeys: String, CodingKey { case periods, after, before, mine, delay, all, service, group }
+    enum CodingKeys: String, CodingKey { case periods, after, before, mine, delay, all, service, group, manual }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         periods = try c.decodeIfPresent(Int.self, forKey: .periods) ?? 2
@@ -112,6 +119,7 @@ extension RestConfig {
         all = try c.decodeIfPresent(Bool.self, forKey: .all) ?? false
         service = try c.decodeIfPresent(Int.self, forKey: .service) ?? 0
         group = try c.decodeIfPresent(String.self, forKey: .group) ?? ""
+        manual = try c.decodeIfPresent([ManualRest].self, forKey: .manual)
     }
 }
 

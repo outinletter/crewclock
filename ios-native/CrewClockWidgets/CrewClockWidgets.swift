@@ -248,6 +248,17 @@ struct CrewLargeFlightView: View {
     }
   }
 
+  /// Base-airport clock time of a moment, with a day offset against the airport's own date; nil when the airport is on base time.
+  private func baseTime(_ at: Double?, zone: String?) -> String? {
+    guard let at, let zone, let home = payload.homeZone, zone != home, TimeZone(identifier: zone) != nil else { return nil }
+    let d = Date(timeIntervalSince1970: at)
+    let a = CrewSurfaceAlarm.format(d, zone: zone, pattern: "yyyy-MM-dd"), h = CrewSurfaceAlarm.format(d, zone: home, pattern: "yyyy-MM-dd")
+    let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(secondsFromGMT: 0); f.dateFormat = "yyyy-MM-dd"
+    let diff = Int(((f.date(from: h) ?? .distantPast).timeIntervalSince(f.date(from: a) ?? .distantPast) / 86400).rounded())
+    let off = diff == 0 ? "" : (diff > 0 ? " (+\(diff))" : " (\(diff))")
+    return "\(payload.homeCode ?? "Base") \(CrewSurfaceAlarm.format(d, zone: home, pattern: "HH:mm"))\(off)"
+  }
+
   @ViewBuilder private func column(_ level: Int, _ k: CGFloat) -> some View {
     let from = payload.departureAirport ?? "—", to = payload.arrivalAirport ?? "—"
     VStack(alignment: .leading, spacing: 6 * k) {
@@ -280,15 +291,30 @@ struct CrewLargeFlightView: View {
         Spacer(minLength: 0)
         Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
       }
+      if level <= 3 {
+        let dep = baseTime(payload.departureAt, zone: payload.departureZone), arr = baseTime(payload.arrivalAt, zone: payload.arrivalZone)
+        if dep != nil || arr != nil {
+          HStack {
+            Text(dep ?? "").frame(maxWidth: .infinity, alignment: .leading)
+            Text(arr ?? "").frame(maxWidth: .infinity, alignment: .trailing)
+          }.font(.system(size: 15 * k, weight: .semibold)).monospacedDigit().opacity(0.9).lineLimit(1).minimumScaleFactor(0.7)
+        }
+      }
       Divider().overlay(Color.white.opacity(0.4))
       CrewProgressBar(payload: payload, now: now).padding(.top, 4)
       if level <= 2, let line = payload.reportLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
       if level <= 1, let line = payload.restLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
       if level <= 3, let crew = payload.crewLines, !crew.isEmpty {
-        ForEach(crew, id: \.self) {
-          Text($0).font(.system(size: 17 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
-            .frame(maxWidth: .infinity, alignment: .center)
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4 * k) {
+          ForEach(crew, id: \.self) { line in
+            GridRow {
+              ForEach(Array(line.split(separator: "\t", omittingEmptySubsequences: false).enumerated()), id: \.offset) { _, cell in
+                Text(String(cell)).font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+              }
+            }
+          }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
       Spacer(minLength: 0)
     }

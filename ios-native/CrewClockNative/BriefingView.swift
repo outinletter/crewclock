@@ -189,8 +189,11 @@ struct BriefingView: View {
                         .foregroundStyle(Color.ccBlue)
                 }
             }
+            let baseDep = baseText(f.departure, f.from), baseArr = f.arrival.flatMap { baseText($0, f.to) }
+            let baseRow = baseDep != nil || baseArr != nil
             HStack(alignment: .top) {
-                airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC")
+                airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC",
+                        base: baseRow ? (baseDep ?? " ") : nil)
                 VStack(spacing: 4) {
                     Image(systemName: "airplane").foregroundStyle(Color.ccBlue)
                     Rectangle().fill(Color.ccBlue.opacity(0.3)).frame(height: 2)
@@ -202,7 +205,7 @@ struct BriefingView: View {
                 }
                 .padding(.top, 12).padding(.horizontal, 8)
                 airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing,
-                        note: store.suffix == "L" ? "LT" : "UTC")
+                        note: store.suffix == "L" ? "LT" : "UTC", base: baseRow ? (baseArr ?? " ") : nil)
             }
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
                 CrewTimeBar(nodes: barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
@@ -262,7 +265,7 @@ struct BriefingView: View {
     }
 
     private func airport(_ code: String, _ time: String, _ align: HorizontalAlignment,
-                         note: String? = nil) -> some View {
+                         note: String? = nil, base: String? = nil) -> some View {
         VStack(alignment: align, spacing: 2) {
             Text(code).font(.largeTitle.weight(.heavy)).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Color.ccInk)
             if let city = AirportCoords.city(code) { Text(city).font(.subheadline.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7).frame(height: 20) }
@@ -271,8 +274,22 @@ struct BriefingView: View {
                     Text(time).font(.title.weight(.heavy).monospacedDigit()).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(Color.ccBlue)
                     if let note { Text(note).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk.opacity(0.7)) }
                 }
+                if let base {
+                    Text(base).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.8))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
         }
+    }
+
+    /// Base-airport time of a moment with a day offset against the airport's own date; nil when the airport is on base time.
+    private func baseText(_ date: Date, _ airport: String) -> String? {
+        let z = store.homeZone, local = store.zone(airport) ?? "UTC"
+        guard z != local else { return nil }
+        let localYMD = Fmt.ymd(date, zone: local), baseYMD = Fmt.ymd(date, zone: z)
+        let diff = Int(((Fmt.date(ymd: baseYMD) ?? .distantPast).timeIntervalSince(Fmt.date(ymd: localYMD) ?? .distantPast)) / 86400)
+        let offset = diff == 0 ? "" : (diff > 0 ? " (+\(diff))" : " (\(diff))")
+        return "\(store.home) \(Fmt.time(date, zone: z))\(offset)"
     }
 
     private func countdown(to d: Date, now: Date) -> String {

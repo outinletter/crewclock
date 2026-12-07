@@ -311,3 +311,14 @@
 "P1 · P2 · F1 · F2" = "P1 · P2 · F1 · F2";
 "Position badges of the iFlight crew list: P1/P2 captains, F1/F2 first officers." = "iFlight 편조 목록의 직책 배지입니다. P1/P2는 기장, F1/F2는 부기장입니다.";
 "The in-flight rest period you selected in the rest planner." = "휴식 플래너에서 고른 비행 중 내 휴식 구간입니다.";
+
+"Rest input" = "휴식 입력";
+"Even split" = "균등 분할";
+"Enter times" = "시간 입력";
+"Add group" = "그룹 추가";
+"Remove group" = "그룹 삭제";
+"Group %@" = "그룹 %@";
+"Times are in Z (UTC). Enter each group's rest as given at the briefing." = "시간은 Z(UTC) 기준입니다. 브리핑에서 안내받은 그룹별 휴식 시간을 입력하세요.";
+"A rest must end after it starts." = "휴식 종료는 시작보다 늦어야 합니다.";
+"Rest times must be within the flight." = "휴식 시간은 비행 시간 안이어야 합니다.";
+"Rest periods overlap." = "휴식 시간이 겹칩니다.";

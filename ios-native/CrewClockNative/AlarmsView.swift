@@ -229,7 +229,8 @@ struct RestPlannerCard: View {
     private func set(_ f: Flight, _ change: (inout RestConfig) -> Void) {
         var next = config(f)
         change(&next)
-        next.mine = min(max(next.mine, 0), next.periods - 1)
+        let n = (next.manual?.isEmpty == false) ? next.manual!.count : next.periods
+        next.mine = min(max(next.mine, 0), max(n, 1) - 1)
         flightID = f.id
         draft = next
         error = nil
@@ -273,8 +274,24 @@ struct RestPlannerCard: View {
                 periodRow(index, period, f, mine: index == cfg.mine)
             }
         }
-        segments("Rest periods", values: Array(2...4), selection: cfg.periods) { v in set(f) { $0.periods = v } }
-        segments("My rest", values: Array(1...cfg.periods), selection: cfg.mine + 1) { v in set(f) { $0.mine = v - 1 } }
+        let isManual = cfg.manual != nil
+        let groupCount = (cfg.manual?.isEmpty == false) ? cfg.manual!.count : cfg.periods
+        HStack {
+            Text("Rest input").foregroundStyle(Color.ccInk)
+            Spacer()
+            Picker("Rest input", selection: Binding(get: { isManual }, set: { on in
+                set(f) { $0.manual = on ? (plan?.periods.map { ManualRest(start: $0.start, end: $0.end) } ?? []) : nil }
+            })) {
+                Text("Even split").tag(false); Text("Enter times").tag(true)
+            }
+            .pickerStyle(.segmented).frame(maxWidth: 220).disabled(saving)
+        }
+        if isManual {
+            manualEditor(f, cfg, dep: dep, arr: arr)
+        } else {
+            segments("Rest periods", values: Array(2...4), selection: cfg.periods) { v in set(f) { $0.periods = v } }
+        }
+        segments("My rest", values: Array(1...max(groupCount, 1)), selection: cfg.mine + 1) { v in set(f) { $0.mine = v - 1 } }
         DisclosureGroup {
             VStack(spacing: 10) {
         stepper("Start after departure", cfg.after, range: 0...180) { v in set(f) { $0.after = v } }
@@ -324,6 +341,42 @@ struct RestPlannerCard: View {
         }
         Text("Uses roster block times. Adjust the delay after the actual departure. Personal reminder only.")
             .font(.caption).foregroundStyle(Color.ccMuted)
+    }
+
+    private func manualEditor(_ f: Flight, _ cfg: RestConfig, dep: Date, arr: Date) -> some View {
+        let utc = TimeZone(identifier: "UTC")!
+        let rows = cfg.manual ?? []
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Times are in Z (UTC). Enter each group's rest as given at the briefing.")
+                .font(.caption).foregroundStyle(Color.ccMuted)
+            ForEach(rows.indices, id: \.self) { i in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(LF("Group %@", String(UnicodeScalar(UInt8(65 + min(i, 25)))))).font(.subheadline.weight(.bold)).foregroundStyle(Color.ccInk)
+                        Spacer()
+                        Button(role: .destructive) { set(f) { $0.manual?.remove(at: i) } } label: {
+                            Image(systemName: "minus.circle").frame(width: 44, height: 32)
+                        }.accessibilityLabel("Remove group")
+                    }
+                    HStack(spacing: 6) {
+                        DatePicker("Start", selection: Binding(get: { rows[i].start }, set: { v in set(f) { $0.manual?[i].start = v } }),
+                                   displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                        Text("–").foregroundStyle(Color.ccMuted)
+                        DatePicker("End", selection: Binding(get: { rows[i].end }, set: { v in set(f) { $0.manual?[i].end = v } }),
+                                   displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                    }
+                    .environment(\.timeZone, utc)
+                }
+            }
+            if rows.count < 6 {
+                Button {
+                    set(f) {
+                        let start = ($0.manual?.last?.end ?? dep.addingTimeInterval(1800))
+                        $0.manual = ($0.manual ?? []) + [ManualRest(start: start, end: min(start.addingTimeInterval(3600), arr))]
+                    }
+                } label: { Label("Add group", systemImage: "plus.circle") }
+            }
+        }
     }
 
     private func planError(_ f: Flight, _ cfg: RestConfig) -> String? {
