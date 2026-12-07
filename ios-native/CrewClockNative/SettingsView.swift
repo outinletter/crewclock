@@ -38,6 +38,8 @@ struct SettingsView: View {
                             }
                         }
                         .frame(minHeight: 52)
+                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .background(Color.ccBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 } footer: {
                     Text("Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card.")
@@ -175,6 +177,7 @@ struct SettingsView: View {
                 .plainRow()
 
                 Section {
+                    NavigationLink { GlossaryView() } label: { Label("Terms and abbreviations", systemImage: "character.book.closed") }
                     NavigationLink { PhotoCreditsView() } label: { Label("City photo credits", systemImage: "photo") }
                     Link(destination: URL(string: "https://outinletter.github.io/crewclock/privacy.html")!) {
                         Label("Privacy policy", systemImage: "arrow.up.right.square")
@@ -300,6 +303,33 @@ struct HomeBaseRow: View {
             }
             text = saved
         }
+    }
+}
+
+/// Short explanations of the abbreviations used on the cards, widgets and crew lists.
+struct GlossaryView: View {
+    private struct Term: Identifiable { let id: String; let name: LocalizedStringKey; let text: LocalizedStringKey }
+    private let terms: [Term] = [
+        Term(id: "FT", name: "FT · Flight time", text: "Total block time of the flight from the roster (departure to arrival), not an official flight-time calculation."),
+        Term(id: "FDP", name: "FDP · Flight duty period", text: "Time from the show-up (report) to the arrival of the flight, using the show-up minutes set in Settings. Check your operator's limits."),
+        Term(id: "Report", name: "Report · Show-up", text: "The time duty starts: departure time minus the show-up setting."),
+        Term(id: "Block", name: "Block time", text: "Scheduled time from departure to arrival."),
+        Term(id: "LT", name: "LT / L · Local time", text: "Airport-local time. Z or UTC shows universal time instead (Settings > Flight duty)."),
+        Term(id: "WOCL", name: "WOCL · Window of circadian low", text: "The body-clock low, about 02:00–06:00 at your home base. Shown for reference only."),
+        Term(id: "FLY", name: "FLY / TVL", text: "FLY is operating crew; TVL is a crew member travelling as a passenger."),
+        Term(id: "Pos", name: "P1 · P2 · F1 · F2", text: "Position badges of the iFlight crew list: P1/P2 captains, F1/F2 first officers."),
+        Term(id: "Rest", name: "My rest", text: "The in-flight rest period you selected in the rest planner."),
+    ]
+    var body: some View {
+        List(terms) { t in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t.name).font(.headline).foregroundStyle(Color.ccInk)
+                Text(t.text).font(.subheadline).foregroundStyle(Color.ccMuted)
+            }
+            .padding(.vertical, 4)
+        }
+        .navigationTitle("Terms and abbreviations")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

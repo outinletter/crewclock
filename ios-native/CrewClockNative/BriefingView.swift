@@ -122,24 +122,53 @@ struct BriefingView: View {
     }
 
     private func flightPicker(_ f: Flight) -> some View {
-        Menu {
-            ForEach(store.sortedFlights.filter { $0.departure > Date() }) { option in
-                Button {
-                    store.selectedFlightID = option.id
-                } label: {
-                    if option.id == f.id { Label(store.flightLabel(option), systemImage: "checkmark") } else { Text(store.flightLabel(option)) }
+        let list = store.sortedFlights.filter { $0.departure > Date() }
+        let idx = list.firstIndex { $0.id == f.id }
+        let canPrev = (idx ?? 0) > 0
+        let canNext = idx.map { $0 < list.count - 1 } ?? !list.isEmpty
+        return HStack {
+            Button {
+                if let i = idx, i > 0 { store.selectedFlightID = list[i - 1].id }
+            } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                .disabled(!canPrev)
+                .accessibilityLabel("Previous flight")
+            Spacer(minLength: 0)
+            Menu {
+                ForEach(list) { option in
+                    Button {
+                        store.selectedFlightID = option.id
+                    } label: {
+                        if option.id == f.id { Label(store.flightLabel(option), systemImage: "checkmark") } else { Text(store.flightLabel(option)) }
+                    }
+                }
+            } label: {
+                VStack(spacing: 2) {
+                    Text(store.flightLabel(f)).font(.headline).foregroundStyle(Color.ccInk).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Tap to choose a flight").font(.caption).foregroundStyle(Color.ccMuted)
                 }
             }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "airplane.departure").foregroundStyle(Color.ccBlue)
-                Text(store.flightLabel(f)).font(.body.weight(.medium)).foregroundStyle(Color.ccInk).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.ccMuted)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Spacer(minLength: 0)
+            Button {
+                if let i = idx { if i < list.count - 1 { store.selectedFlightID = list[i + 1].id } }
+                else if let first = list.first { store.selectedFlightID = first.id }
+            } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                .disabled(!canNext)
+                .accessibilityLabel("Next flight")
         }
+        .padding(.horizontal, 4)
+        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func barNodes(_ f: Flight, now: Date) -> [CrewBarNode] {
+        let zone = store.shown(f.from) ?? store.deviceZone
+        if f.departure <= now, let arr = f.arrival, arr > f.departure {
+            return [CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure),
+                    CrewBarNode(time: Fmt.time(arr, zone: store.shown(f.to) ?? zone), label: L("Arrival"), date: arr)]
+        }
+        var list = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
+            .map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) }
+        list.append(CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure))
+        return CrewBarNode.window(list, now: now)
     }
 
     private func cityPhoto(_ code: String) -> UIImage? {
@@ -175,10 +204,8 @@ struct BriefingView: View {
                 airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing,
                         note: store.suffix == "L" ? "LT" : "UTC", base: f.arrival.flatMap { baseText($0, f) })
             }
-            let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
-                .map { CrewTimelineStop(label: L($0.label), date: $0.time) }
-            if stops.count > 1 {
-                CrewTimelineBar(stops: stops, zone: store.shown(f.from) ?? store.deviceZone, large: true)
+            TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                CrewTimeBar(nodes: barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
             }
             nextAlarmLine(f)
             dutyLines(f)
@@ -197,6 +224,7 @@ struct BriefingView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .fontDesign(.monospaced)
         .environment(\.colorScheme, photo == nil ? colorScheme : .dark)
     }
 

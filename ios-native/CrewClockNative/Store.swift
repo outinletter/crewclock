@@ -242,7 +242,10 @@ final class AppStore {
             allowed: AlarmEngine.authorized,
             departureCity: next.flatMap { AirportCoords.city($0.from) }, arrivalCity: next.flatMap { AirportCoords.city($0.to) },
             departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970,
-            language: settings.language.rawValue)
+            language: settings.language.rawValue,
+            departureZone: next.flatMap { shown($0.from) },
+            reportLine: next.flatMap(reportLine), restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
+            arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home)
         do {
             try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity)
             surfaceError = nil
@@ -451,6 +454,37 @@ final class AppStore {
     var restFlights: [Flight] {
         let now = Date()
         return sortedFlights.filter { ($0.arrival ?? .distantPast) > now }
+    }
+
+    /// "Report 09:45 (L) · FDP 17h 15m" for widgets; nil when show-up time is off.
+    func reportLine(_ f: Flight) -> String? {
+        let minutes = settings.reportMinutes
+        guard minutes > 0 else { return nil }
+        let at = f.departure.addingTimeInterval(-Double(minutes) * 60)
+        let fdp = f.arrival.map { " · FDP \(Fmt.span(Int($0.timeIntervalSince(at) / 60)))" } ?? ""
+        return "\(L("Report")) \(Fmt.time(at, zone: shown(f.from))) (\(suffix))\(fdp)"
+    }
+
+    /// Operating pilots from the iFlight crew cache: captains (P1/P2) and first officers (F1/F2).
+    func crewLines(_ f: Flight) -> [String]? {
+        let crew = IFlightModel.savedCrew(for: f).filter { $0.workType == "FLY" }
+        func names(_ prefix: String) -> String {
+            crew.filter { $0.pic.hasPrefix(prefix) }.sorted { $0.pic < $1.pic }
+                .map { c in "\(c.pic) \(c.name)" + ((c.localName?.isEmpty == false) ? " (\(c.localName!))" : "") }.joined(separator: " · ")
+        }
+        var lines: [String] = []
+        let captains = names("P"), officers = names("F")
+        if !captains.isEmpty { lines.append("\(L("Captain")) \(captains)") }
+        if !officers.isEmpty { lines.append("\(L("First officer")) \(officers)") }
+        return lines.isEmpty ? nil : lines
+    }
+
+    /// "My rest 11:35–18:35 (7h 00m)" from the saved rest plan, if any.
+    func restLine(_ f: Flight) -> String? {
+        guard let cfg = settings.restPlans[f.id], let plan = try? restPlan(f, cfg), plan.periods.indices.contains(cfg.mine) else { return nil }
+        let p = plan.periods[cfg.mine]
+        let z = shown(f.from)
+        return "\(L("My rest")) \(Fmt.time(p.start, zone: z))–\(Fmt.time(p.end, zone: z)) (\(Fmt.span(Int(p.end.timeIntervalSince(p.start) / 60))))"
     }
 
     func restConfig(_ f: Flight) -> RestConfig { settings.restPlans[f.id] ?? RestConfig() }

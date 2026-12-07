@@ -166,6 +166,12 @@ struct RosterView: View {
                 }
             }
             .listRowBackground(Color.ccBlueSoft)
+            let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
+                .map { CrewTimelineStop(label: L($0.label), date: $0.time) }
+            if stops.count > 1 {
+                CrewTimelineBar(stops: stops, zone: store.shown(f.from) ?? store.deviceZone, large: true)
+                    .padding(.vertical, 6).plainRow()
+            }
             ForEach(store.flightAlarms(f)) { a in alarmRow(a, f) }
             if let gap = store.groundGap(before: f) {
                 Label("Ground time before · \(AppStore.gapText(gap.minutes)) since \(gap.previous.number)", systemImage: "clock")
@@ -382,6 +388,14 @@ struct RosterDualClockCard: View {
         return "\(airport) · UTC\(h >= 0 ? "+" : "")\(text)"
     }
 
+    /// Dark face between 18:00 and 06:00 at the airport's local time.
+    private func isNight(_ date: Date, _ airport: String) -> Bool {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = store.shown(airport).flatMap { TimeZone(identifier: $0) } ?? TimeZone(identifier: "UTC")!
+        let hour = cal.component(.hour, from: date)
+        return hour < 6 || hour >= 18
+    }
+
     private func clock(_ airport: String, _ date: Date, dark: Bool) -> some View {
         VStack(spacing: 6) {
             ZoneClock(date: date, zone: store.shown(airport), caption: "", dark: dark)
@@ -393,7 +407,7 @@ struct RosterDualClockCard: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                clock(flight.from, flight.departure, dark: true)
+                clock(flight.from, flight.departure, dark: isNight(flight.departure, flight.from))
                 VStack(spacing: 4) {
                     Image(systemName: "airplane").font(.title2).foregroundStyle(Color.ccBlue)
                     if let arrival = flight.arrival {
@@ -403,7 +417,7 @@ struct RosterDualClockCard: View {
                     }
                 }
                 .padding(.top, 52)
-                clock(flight.to, flight.arrival ?? flight.departure, dark: false)
+                clock(flight.to, flight.arrival ?? flight.departure, dark: isNight(flight.arrival ?? flight.departure, flight.to))
             }
             Label {
                 if let n = nextAlarm {

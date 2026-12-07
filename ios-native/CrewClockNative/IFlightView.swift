@@ -414,7 +414,7 @@ private struct IFlightCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(Color.ccBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func chip(_ text: LocalizedStringKey, _ icon: String) -> some View {
