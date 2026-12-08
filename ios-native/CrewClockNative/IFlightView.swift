@@ -44,6 +44,8 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     var log: [String] = []
     var status = ""
     var syncing = false
+    /// Called after each successful sync with the fetched duties so the app roster can follow the portal.
+    @ObservationIgnored var onImport: (([IFlightDuty]) async -> Void)?
     @ObservationIgnored private var headers: [String: String] = [:]
     @ObservationIgnored private var autoSynced = false
     @ObservationIgnored lazy var webView: WKWebView = makeWebView()
@@ -71,6 +73,23 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         if let data = try? Self.encoder.encode(cache) {
             try? data.write(to: Self.fileURL, options: [.atomic, .completeFileProtection])
         }
+    }
+
+    /// Deletes the saved schedule and crew cache and the portal's sign-in data (cookies, storage).
+    static func eraseSaved() async {
+        try? FileManager.default.removeItem(at: fileURL)
+        let store = WKWebsiteDataStore.default()
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+    }
+
+    func eraseAll() async {
+        await Self.eraseSaved()
+        cache = IFlightCache()
+        headers = [:]
+        autoSynced = false
+        log = []
+        status = "Saved iFlight data deleted"
+        webView.load(URLRequest(url: portalURL))
     }
 
     private func makeWebView() -> WKWebView {
@@ -186,6 +205,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             }
             cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now)
             save()
+            await onImport?(list)
             let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated)) }.joined(separator: ", ")
             status = "Saved \(names): \(flights.count) flights"
             note(status)
@@ -249,6 +269,8 @@ struct IFlightView: View {
     @State private var model = IFlightModel()
     @State private var mode = 1
     @State private var search = ""
+    @State private var confirmingErase = false
+    @Environment(AppStore.self) private var store
 
     private var flights: [IFlightDuty] {
         let all = model.cache.duties.filter(\.isFlight).sorted { a, b in
@@ -308,6 +330,12 @@ struct IFlightView: View {
                                     .cardRow()
                             }
                             ForEach(flights) { IFlightCard(duty: $0).opacity(IFlightView.isPast($0) ? 0.45 : 1).cardRow() }
+                            Button(role: .destructive) { confirmingErase = true } label: {
+                                Label("Delete saved iFlight data and sign out", systemImage: "trash")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.bordered)
+                            .cardRow()
                             if !model.log.isEmpty {
                                 Card {
                                     VStack(alignment: .leading, spacing: 6) {
@@ -328,7 +356,15 @@ struct IFlightView: View {
             .screenBackground()
             .navigationTitle("iFlight crew sync")
             .toolbarTitleDisplayMode(.inline)
-        .onAppear { if model.cache.syncedAt == nil { mode = 0 } }
+        .onAppear {
+            model.onImport = { duties in await store.importIFlight(duties) }
+            if model.cache.syncedAt == nil { mode = 0 }
+        }
+        .confirmationDialog("Delete saved iFlight data?", isPresented: $confirmingErase, titleVisibility: .visible) {
+            Button("Delete and sign out", role: .destructive) { Task { await model.eraseAll() } }
+        } message: {
+            Text("Removes the saved schedule and crew lists and signs you out of the portal. Flights already in your roster stay.")
+        }
     }
 }
 
@@ -440,5 +476,65 @@ private struct IFlightCard: View {
                 }
             }
         }
+    }
+}
+
+
+// MARK: Roster link
+
+extension AppStore {
+    private static func localDate(_ ymd: String, _ hour: Int, _ minute: Int, zone: String, dayOffset: Int = 0) -> Date? {
+        guard let tz = TimeZone(identifier: zone) else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = tz; f.dateFormat = "yyyy-MM-dd"
+        guard let day = f.date(from: ymd) else { return nil }
+        var c = cal.dateComponents([.year, .month, .day], from: day)
+        c.hour = hour; c.minute = minute
+        guard let base = cal.date(from: c) else { return nil }
+        return cal.date(byAdding: .day, value: dayOffset, to: base)
+    }
+
+    private static func dutyCategory(_ code: String) -> String {
+        let up = code.uppercased()
+        if up.rxTest("^(DO|RDO|ATDO|OFF|ALV|ALM|DONGBAN)$") { return "Off / leave" }
+        if up.rxTest("RESERVE|STANDBY|SBY") { return "Reserve" }
+        if up.rxTest("CRM|UPRT|EMER|SAFE_MT|SIM|TRAIN|REC|GS\\d|^COM") { return "Training" }
+        return "Other duty"
+    }
+
+    /// Brings flights and non-flight duties fetched from the iFlight portal into the roster
+    /// (Briefing, Roster, alarms, widgets). Existing flights keep their arrival time when the portal omits it.
+    func importIFlight(_ list: [IFlightDuty]) async {
+        var seoul = Calendar(identifier: .gregorian)
+        seoul.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        var parsed: [ParsedFlight] = []
+        var duties: [Duty] = []
+        for d in list {
+            let c = seoul.dateComponents([.year, .month, .day], from: d.day)
+            let key = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+            if d.isFlight {
+                let number = d.code.replacingOccurrences(of: " ", with: "")
+                guard number.rxTest("^[A-Z0-9]{2}\\d{1,4}[A-Z]?$"),
+                      let m = d.text.rxFirst(#"([A-Z]{3})\s+(\d{1,2}):(\d{2})\s*-\s*([A-Z]{3})(?:\s+(\d{1,2}):(\d{2}))?"#),
+                      let from = m[1], let h = m[2].flatMap(Int.init), let mi = m[3].flatMap(Int.init), let to = m[4],
+                      let fromZone = zone(from), let dep = Self.localDate(key, h, mi, zone: fromZone) else { continue }
+                var arrival: Date?
+                if let toZone = zone(to), let ah = m[5].flatMap(Int.init), let am = m[6].flatMap(Int.init) {
+                    let options = (-1...2).compactMap { Self.localDate(key, ah, am, zone: toZone, dayOffset: $0) }
+                        .filter { $0.timeIntervalSince(dep) >= 1800 }
+                    arrival = options.min()
+                }
+                guard zone(to) != nil else { continue }
+                var p = ParsedFlight(id: "\(number)|\(from)|\(Int(dep.timeIntervalSince1970))", number: number, from: from, to: to, departure: dep, arrival: arrival)
+                if p.arrival == nil, let old = try? matchingFlight(p), old.departure == dep { p.arrival = old.arrival }
+                parsed.append(p)
+            } else if d.itemType == "ACY" {
+                duties.append(Duty(date: key, label: d.code, category: Self.dutyCategory(d.code)))
+            }
+        }
+        guard !parsed.isEmpty || !duties.isEmpty else { return }
+        do { try await importFlights(parsed, duties: duties.isEmpty ? nil : duties) } catch { notice = error.localizedDescription }
     }
 }

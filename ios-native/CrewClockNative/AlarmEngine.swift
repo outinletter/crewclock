@@ -467,7 +467,7 @@ final class SurfaceHub {
                   flightDeparture: alarm.flightDeparture.map(Date.init(timeIntervalSince1970:)),
                   totalSeconds: alarm.totalSeconds,
                   stops: alarm.flightDeparture.map { dep in
-                      payload.alarms.filter { $0.flightDeparture == dep }.sorted { $0.at < $1.at }
+                      (payload.alarms + (payload.pausedAlarms ?? [])).filter { $0.flightDeparture == dep }.sorted { $0.at < $1.at }
                           .map { CrewTimelineStop(label: $0.label, date: $0.date) }
                           + [CrewTimelineStop(label: L("Departure"), date: Date(timeIntervalSince1970: dep))]
                   },

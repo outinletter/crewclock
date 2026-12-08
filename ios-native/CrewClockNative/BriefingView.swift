@@ -182,21 +182,37 @@ struct BriefingView: View {
             }
             let baseDep = baseText(f.departure, f.from), baseArr = f.arrival.flatMap { baseText($0, f.to) }
             let baseRow = baseDep != nil || baseArr != nil
-            HStack(alignment: .top) {
-                airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC",
-                        base: baseRow ? (baseDep ?? " ") : nil)
-                VStack(spacing: 4) {
-                    Image(systemName: "airplane").foregroundStyle(Color.ccBlue)
-                    Rectangle().fill(Color.ccBlue.opacity(0.3)).frame(height: 2)
-                    if let arrival = f.arrival {
-                        Text("\(Fmt.span(Int(arrival.timeIntervalSince(f.departure) / 60))) block")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.75))
-                            .lineLimit(1).minimumScaleFactor(0.7)
+            VStack(spacing: 2) {
+                ZStack {
+                    HStack(alignment: .top) {
+                        airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC")
+                        Spacer(minLength: 0)
+                        airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing, note: store.suffix == "L" ? "LT" : "UTC")
+                    }
+                    VStack(spacing: 4) {
+                        HStack(alignment: .center, spacing: 6) {
+                            Image(systemName: "airplane").font(.title3).foregroundStyle(Color.ccBlue)
+                            if let type = IFlightModel.savedAircraft(for: f) {
+                                Text(type).font(.subheadline.weight(.bold).monospaced()).foregroundStyle(Color.ccBlue)
+                            }
+                        }
+                        if let arrival = f.arrival {
+                            let minutes = Int(arrival.timeIntervalSince(f.departure) / 60)
+                            Text(String(format: "%d:%02d", minutes / 60, minutes % 60))
+                                .monospacedDigit()
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.75))
+                                .lineLimit(1)
+                        }
                     }
                 }
-                .padding(.top, 12).padding(.horizontal, 8)
-                airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing,
-                        note: store.suffix == "L" ? "LT" : "UTC", base: baseRow ? (baseArr ?? " ") : nil)
+                if baseRow {
+                    HStack {
+                        Text(baseDep ?? "").frame(maxWidth: .infinity, alignment: .leading)
+                        Text(baseArr ?? "").frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.7))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
                 CrewTimeBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
@@ -260,14 +276,10 @@ struct BriefingView: View {
         VStack(alignment: align, spacing: 2) {
             Text(code).font(.largeTitle.weight(.heavy)).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Color.ccInk)
             if let city = AirportCoords.city(code) { Text(city).font(.subheadline.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7).frame(height: 20) }
-            VStack(alignment: .center, spacing: 2) {
+            VStack(alignment: align, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(time).font(.title.weight(.heavy).monospacedDigit()).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(Color.ccBlue)
                     if let note { Text(note).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk.opacity(0.7)) }
-                }
-                if let base {
-                    Text(base).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.8))
-                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
         }

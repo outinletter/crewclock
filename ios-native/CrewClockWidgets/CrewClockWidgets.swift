@@ -222,12 +222,12 @@ struct CrewProgressBar: View {
               CrewBarNode(time: payload.arrivalTime ?? "—", label: payload.tr("Arrival", "도착"), date: arr)]
     }
     let zone = payload.departureZone
-    var list = payload.alarms.filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }.sorted { $0.at < $1.at }
+    var list = (payload.alarms + (payload.pausedAlarms ?? [])).filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }.sorted { $0.at < $1.at }
       .map { CrewBarNode(time: CrewSurfaceAlarm.format($0.date, zone: zone ?? $0.zone, pattern: "HH:mm"), label: $0.label, date: $0.date) }
     if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
     return CrewBarNode.window(list, now: now)
   }
-  var body: some View { CrewTimeBar(nodes: nodes, now: now, tint: .white, timeSize: 17, labelSize: 13) }
+  var body: some View { CrewTimeBar(nodes: nodes, now: now, tint: .white, timeSize: 17, labelSize: 15) }
 }
 
 struct CrewLargeFlightView: View {
@@ -267,29 +267,33 @@ struct CrewLargeFlightView: View {
         Spacer()
         Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: 13, weight: .semibold)).opacity(0.85)
       }
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(from).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
-        Spacer(minLength: 0)
-        Image(systemName: "arrow.right").font(.system(size: 24, weight: .bold))
-        Spacer(minLength: 0)
-        Text(to).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
-      }
-      HStack {
-        Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
-        Text(payload.arrivalCity ?? "").frame(maxWidth: .infinity, alignment: .trailing)
-      }.font(.system(size: 15, weight: .semibold)).opacity(0.95).lineLimit(1).minimumScaleFactor(0.7)
-      HStack(alignment: .center, spacing: 6) {
-        Text(payload.departureTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-        Spacer(minLength: 0)
+      ZStack {
+        VStack(alignment: .leading, spacing: 6 * k) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(from).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
+            Spacer(minLength: 0)
+            Text(to).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
+          }
+          HStack {
+            Text(payload.departureCity ?? "").frame(maxWidth: .infinity, alignment: .leading)
+            Text(payload.arrivalCity ?? "").frame(maxWidth: .infinity, alignment: .trailing)
+          }.font(.system(size: 15, weight: .semibold)).opacity(0.95).lineLimit(1).minimumScaleFactor(0.7)
+          HStack(alignment: .center, spacing: 6) {
+            Text(payload.departureTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+          }
+        }
         if let dep = payload.departureAt, let arr = payload.arrivalAt, arr > dep {
           let m = Int((arr - dep) / 60)
-          VStack(spacing: 1) {
-            Image(systemName: "airplane").font(.system(size: 14, weight: .bold))
-            Text(payload.tr("\(m / 60)h \(m % 60)m", "\(m / 60)시간 \(m % 60)분")).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+          VStack(spacing: 2) {
+            HStack(alignment: .center, spacing: 5) {
+              Image(systemName: "airplane").font(.system(size: 18, weight: .bold))
+              if let type = payload.aircraft { Text(type).font(.system(size: 14, weight: .bold)) }
+            }
+            Text(String(format: "%d:%02d", m / 60, m % 60)).font(.system(size: 15, weight: .semibold)).monospacedDigit().lineLimit(1)
           }.opacity(0.9)
         }
-        Spacer(minLength: 0)
-        Text(payload.arrivalTime ?? "—").font(.system(size: 30 * k, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
       }
       if level <= 3 {
         let dep = baseTime(payload.departureAt, zone: payload.departureZone), arr = baseTime(payload.arrivalAt, zone: payload.arrivalZone)
@@ -302,18 +306,27 @@ struct CrewLargeFlightView: View {
       }
       Divider().overlay(Color.white.opacity(0.4))
       CrewProgressBar(payload: payload, now: now).padding(.top, 4)
-      if level <= 2, let line = payload.reportLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
-      if level <= 1, let line = payload.restLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
+      if level <= 2, let line = payload.reportLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .center) }
+      if level <= 1, let line = payload.restLine { Text(line).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .center) }
       if level <= 3, let crew = payload.crewLines, !crew.isEmpty {
-        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4 * k) {
+        VStack(spacing: 4 * k) {
           ForEach(crew, id: \.self) { line in
-            GridRow {
-              ForEach(Array(line.split(separator: "\t", omittingEmptySubsequences: false).enumerated()), id: \.offset) { _, cell in
-                Text(String(cell)).font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+            let cells = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            HStack(spacing: 0) {
+              HStack(spacing: 8) {
+                Text(cells.first ?? "").frame(width: 16 * k, alignment: .leading)
+                Text(cells.count > 1 ? cells[1] : "").frame(maxWidth: .infinity, alignment: .leading)
               }
+              .padding(.trailing, 10)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              Text(cells.count > 2 ? cells[2] : "")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 10)
             }
+            .font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
           }
         }
+        .overlay { Rectangle().fill(Color.white.opacity(0.5)).frame(width: 1) }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       Spacer(minLength: 0)

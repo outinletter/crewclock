@@ -328,3 +328,8 @@
 "Next month" = "다음 달";
 "Other duty" = "기타 근무";
 "Arrivals" = "도착";
+"Delete saved iFlight data and sign out" = "저장된 iFlight 데이터 삭제 및 로그아웃";
+"Delete saved iFlight data?" = "저장된 iFlight 데이터를 삭제할까요?";
+"Delete and sign out" = "삭제 및 로그아웃";
+"Removes the saved schedule and crew lists and signs you out of the portal. Flights already in your roster stay." = "저장된 일정과 편조 목록을 지우고 포털에서 로그아웃합니다. 이미 로스터에 있는 비행은 그대로 남습니다.";
+"Saved iFlight data deleted" = "저장된 iFlight 데이터를 삭제했습니다";

@@ -238,6 +238,17 @@ final class AppStore {
         return s.next
     }
 
+    /// Arrival time, or (when the roster has none) departure plus a block time estimated from the great-circle distance.
+    func estimatedEnd(_ f: Flight) -> Date {
+        if let arrival = f.arrival { return arrival }
+        guard let a = AirportCoords.point(f.from), let b = AirportCoords.point(f.to) else { return f.departure.addingTimeInterval(14 * 3600) }
+        let r = Double.pi / 180
+        let h = pow(sin((b.lat - a.lat) * r / 2), 2) + cos(a.lat * r) * cos(b.lat * r) * pow(sin((b.lon - a.lon) * r / 2), 2)
+        let km = 2 * 6371 * asin(min(1, sqrt(h)))
+        let hours = min(20, max(1.5, km / 800 + 1))
+        return f.departure.addingTimeInterval(hours * 3600)
+    }
+
     private func publishSurfaces() async {
         var upcoming: [CrewSurfaceAlarm] = []
         let now = Date()
@@ -254,9 +265,14 @@ final class AppStore {
             upcoming.append(CrewSurfaceAlarm(id: r.id, label: L(r.label), at: next.timeIntervalSince1970, zone: homeZone, flightDeparture: nil, totalSeconds: r.minutes * 60))
         }
         upcoming.sort { $0.at < $1.at }
-        let next = sortedFlights.last { f in f.departure <= now && (f.arrival ?? f.departure.addingTimeInterval(86400)) > now } ?? upcomingFlight
+        let paused: [CrewSurfaceAlarm] = alarms.filter { a in a.kind == .flight && !upcoming.contains { $0.id == a.id } }.map { a in
+            let f = flight(a.flightID)
+            return CrewSurfaceAlarm(id: a.id, label: L(a.label), at: a.time.timeIntervalSince1970,
+                                    zone: f.flatMap { zone($0.from) } ?? homeZone, flightDeparture: f?.departure.timeIntervalSince1970)
+        }
+        let next = sortedFlights.last { f in f.departure <= now && estimatedEnd(f) > now } ?? upcomingFlight
         let payload = CrewSurfacePayload(
-            updatedAt: now.timeIntervalSince1970, alarms: upcoming,
+            updatedAt: now.timeIntervalSince1970, alarms: upcoming, pausedAlarms: paused, aircraft: next.flatMap { IFlightModel.savedAircraft(for: $0) },
             flight: next.map(flightLabel) ?? "", flightNumber: next?.number,
             departureDate: next.map { Fmt.ymd($0.departure, zone: zone($0.from)) },
             departureAirport: next?.from, arrivalAirport: next?.to,
@@ -360,6 +376,7 @@ final class AppStore {
     }
 
     func clearRoster() async throws {
+        await IFlightModel.eraseSaved()
         alarms.removeAll { $0.kind == .flight || $0.kind == .rest }
         flights = []
         duties = []

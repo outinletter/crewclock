@@ -24,6 +24,10 @@ struct CrewSurfaceAlarm: Codable, Identifiable {
 struct CrewSurfacePayload: Codable {
   var updatedAt: Double
   var alarms: [CrewSurfaceAlarm]
+  /// Every other flight reminder (paused, done, past, unscheduled): shown on the time bar only, never as the next alarm.
+  var pausedAlarms: [CrewSurfaceAlarm]? = nil
+  /// Aircraft type shown beside the route icon (789, 781).
+  var aircraft: String? = nil
   var flight: String
   var flightNumber: String?
   var departureDate: String?
