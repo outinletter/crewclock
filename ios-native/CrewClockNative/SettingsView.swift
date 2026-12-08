@@ -93,19 +93,6 @@ struct SettingsView: View {
                             Label("Show-up before departure", systemImage: "person.badge.clock")
                         }
                     }
-                    HStack(spacing: 8) {
-                        ForEach([60, 75, 90, 120], id: \.self) { m in
-                            let on = store.settings.reportMinutes == m
-                            Button { update { $0.reportMinutes = m } } label: {
-                                Text(LF("%dm", m)).font(.subheadline.weight(.semibold).monospacedDigit())
-                                    .lineLimit(1).frame(maxWidth: .infinity, minHeight: 36)
-                                    .background(on ? Color.ccBlue : Color.ccBlue.opacity(0.12), in: Capsule())
-                                    .foregroundStyle(on ? Color.white : Color.ccBlue)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
                     Toggle(isOn: Binding(get: { store.settings.displayUTC }, set: { v in update { $0.displayUTC = v } })) {
                         Label("Show times in UTC", systemImage: "globe")
                     }
@@ -193,6 +180,7 @@ struct SettingsView: View {
                 .plainRow()
             }
             .listStyle(.insetGrouped)
+            .environment(\.defaultMinListRowHeight, rowHeight)
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .screenBackground()
@@ -222,6 +210,9 @@ struct SettingsView: View {
         }
     }
 
+    /// One row height for every settings row (system alarm, base airports, presets...).
+    private let rowHeight: CGFloat = 52
+
     private func presetSection(_ group: PresetGroup) -> some View {
         let presets = store.settings.presetList(group)
         return Section {
@@ -233,7 +224,7 @@ struct SettingsView: View {
                         } label: {
                             Text(L(preset.label)).foregroundStyle(preset.enabled ? Color.ccInk : Color.ccMuted)
                         }
-                        .frame(minHeight: 44)
+                        .frame(maxHeight: .infinity)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -249,6 +240,8 @@ struct SettingsView: View {
                         .labelsHidden()
                         .accessibilityLabel(L(preset.label))
                 }
+                .frame(height: rowHeight)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
             .onDelete { offsets in
                 let ids = Set(offsets.map { presets[$0].id })
