@@ -286,6 +286,9 @@ enum AlarmEngine {
             storeIntervals(records)
             defaults.set(map, forKey: "crewclock.intervalAlarmIDs")
             if try AlarmManager.shared.alarms.contains(where: { $0.id == uuid }) { try AlarmManager.shared.stop(id: uuid) }
+            for activity in Activity<CrewNextAlarmAttributes>.activities where activity.attributes.alarmID == sourceID {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
             NotificationCenter.default.post(name: .crewAlarmDismissed, object: nil)
             return
         }
@@ -298,6 +301,13 @@ enum AlarmEngine {
         defaults.set(map, forKey: "crewclock.intervalAlarmIDs")
         if try AlarmManager.shared.alarms.contains(where: { $0.id == uuid }) {
             try AlarmManager.shared.stop(id: uuid)
+        }
+        // The app may be in the background, where a new Live Activity cannot be requested but an existing one can be updated.
+        let nextDate = nextDate(records[index])
+        for activity in Activity<CrewNextAlarmAttributes>.activities where activity.attributes.alarmID == sourceID {
+            var state = activity.content.state
+            state.date = nextDate
+            await activity.update(ActivityContent(state: state, staleDate: nextDate))
         }
         NotificationCenter.default.post(name: .crewAlarmDismissed, object: nil)
     }
@@ -434,16 +444,16 @@ final class SurfaceHub {
             throw AppError("Enable Live Activities for CrewClock in iPhone Settings.")
         }
         let upcoming = payload.alarms.filter { $0.date > Date() }
-        let candidate = upcoming.filter { $0.flightDeparture != nil }.min { $0.at < $1.at } ?? payload.next
         // Flight alarms appear from 09:00 the day before; reminders and personal alarms show immediately.
-        let start = candidate.map { $0.flightDeparture == nil ? Date.distantPast : displayStart(for: $0) }
-        let next: CrewSurfaceAlarm? = (start.map { Date() >= $0 } == true) ? candidate : nil
+        // A flight whose window has not opened yet must not hide a reminder that is already running.
+        let flightCandidate = upcoming.filter { $0.flightDeparture != nil }.min { $0.at < $1.at }
+        let flightStart = flightCandidate.map { displayStart(for: $0) }
+        let flightShown = flightStart.map { Date() >= $0 } == true
+        let other = upcoming.filter { $0.flightDeparture == nil }.min { $0.at < $1.at }
+        let next: CrewSurfaceAlarm? = flightShown ? flightCandidate : other
         timer?.invalidate()
-        let refresh: Date? = {
-            if let start, start > Date() { return start }
-            if let next, next.date > Date() { return next.date.addingTimeInterval(1) }
-            return nil
-        }()
+        let refresh: Date? = [flightShown ? nil : flightStart, next.map { $0.date.addingTimeInterval(1) }]
+            .compactMap { $0 }.filter { $0 > Date() }.min()
         if enabled, let refresh {
             timer = Timer.scheduledTimer(withTimeInterval: refresh.timeIntervalSinceNow, repeats: false) { _ in
                 NotificationCenter.default.post(name: .crewAlarmDismissed, object: nil)

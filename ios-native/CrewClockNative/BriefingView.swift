@@ -23,7 +23,7 @@ struct BriefingView: View {
                     } description: {
                         Text("Add your roster to see the briefing, preparation reminders and in-flight rest.")
                     } actions: {
-                        Button("Add Roster") { importer.showMenu = true }.buttonStyle(.borderedProminent)
+                        AddRosterMenu { Text("Add Roster") }.buttonStyle(.borderedProminent)
                     }
                 }
             }
@@ -129,7 +129,8 @@ struct BriefingView: View {
         return HStack {
             Button {
                 if let i = idx, i > 0 { store.selectedFlightID = list[i - 1].id }
-            } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+            } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
                 .disabled(!canPrev)
                 .accessibilityLabel("Previous flight")
             Spacer(minLength: 0)
@@ -147,28 +148,18 @@ struct BriefingView: View {
                     Text("Tap to choose a flight").font(.caption).foregroundStyle(Color.ccMuted)
                 }
             }
+            .buttonStyle(.borderless)
             Spacer(minLength: 0)
             Button {
                 if let i = idx { if i < list.count - 1 { store.selectedFlightID = list[i + 1].id } }
                 else if let first = list.first { store.selectedFlightID = first.id }
-            } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+            } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
                 .disabled(!canNext)
                 .accessibilityLabel("Next flight")
         }
         .padding(.horizontal, 4)
         .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func barNodes(_ f: Flight, now: Date) -> [CrewBarNode] {
-        let zone = store.shown(f.from) ?? store.deviceZone
-        if f.departure <= now, let arr = f.arrival, arr > f.departure {
-            return [CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure),
-                    CrewBarNode(time: Fmt.time(arr, zone: store.shown(f.to) ?? zone), label: L("Arrival"), date: arr)]
-        }
-        var list = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
-            .map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) }
-        list.append(CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure))
-        return CrewBarNode.window(list, now: now)
     }
 
     private func cityPhoto(_ code: String) -> UIImage? {
@@ -208,7 +199,7 @@ struct BriefingView: View {
                         note: store.suffix == "L" ? "LT" : "UTC", base: baseRow ? (baseArr ?? " ") : nil)
             }
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                CrewTimeBar(nodes: barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
+                CrewTimeBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
             }
             nextAlarmLine(f)
             dutyLines(f)
@@ -332,13 +323,15 @@ struct BriefingView: View {
                 Text(L(a.label)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
                 Spacer()
                 Text(Fmt.offset(offset)).font(.caption).foregroundStyle(Color.ccMuted)
-                if !["Scheduled", "Done"].contains(status) {
-                    Image(systemName: status == "Paused" ? "pause.circle" : "info.circle")
-                        .foregroundStyle(status == "Paused" ? Color.ccMuted : Color.orange)
+                if !["Scheduled", "Done", "Paused"].contains(status) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(Color.orange)
                         .accessibilityLabel(L(status))
                 }
             }
+            .opacity(a.armed ? 1 : 0.4)
         }
+        .accessibilityValue(a.armed ? "" : L("Paused"))
         .listRowBackground(isNext ? Color.ccBlueSoft : Color.ccCard)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { Task { await store.run { try await store.deleteAlarm(a.id) } } } label: {

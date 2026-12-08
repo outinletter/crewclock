@@ -103,16 +103,21 @@ final class RosterParser {
     func nonFlightDays(_ text: String) -> [Duty] {
         var result: [Duty] = []
         func category(_ label: String) -> String? {
-            if label.rxTest("^(DO|RDO|ATDO|OFF|ALV|ALM)$") { return "Off / leave" }
+            if label.rxTest("^(DO|RDO|ATDO|OFF|ALV|ALM|DONGBAN)$") { return "Off / leave" }
             if label.rxTest("RESERVE|STANDBY|SBY") { return "Reserve" }
             if label.rxTest(#"^(LO\s*|LAYOVER)"#) { return "Layover" }
             if label.rxTest("CRM|UPRT|EMER|SAFE_MT|SIM|TRAIN") { return "Training" }
             return nil
         }
-        func add(_ date: String, _ label: String) {
+        func add(_ date: String, _ label: String, calendar: Bool = false) {
             let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let type = category(trimmed.uppercased()) {
+            let upper = trimmed.uppercased()
+            if let type = category(upper) {
                 result.append(Duty(date: date, label: trimmed, category: type))
+            } else if calendar, upper.rxTest(#"^[A-Z]{2,5}(\s|$|[-–/:])"#), !upper.rxTest(#"\d{2,}"#),
+                      !upper.rxTest(#"\b[A-Z]{3}\s*[-–—/→]\s*[A-Z]{3}\b"#) {
+                // Other roster codes in a calendar file (ATC, GRD, ...) that are neither flights nor known duty types.
+                result.append(Duty(date: date, label: trimmed, category: "Other duty"))
             }
         }
         if text.contains("BEGIN:VEVENT") {
@@ -120,7 +125,15 @@ final class RosterParser {
                 let summary = event.rxFirst(#"(?:^|\n)SUMMARY:([^\r\n]+)"#)?[1]
                 let date = event.rxFirst(#"(?:^|\n)DTSTART[^:]*:(\d{4})(\d{2})(\d{2})"#)
                 if let summary, let date, let y = date[1], let m = date[2], let d = date[3] {
-                    add("\(y)-\(m)-\(d)", summary)
+                    let day = "\(y)-\(m)-\(d)"
+                    // Roster duty entries read "CODE - STATION" (DO - ICN, RESERVE - ICN, 78RECGS2 - GMP, ...).
+                    if let parts = summary.rxFirst(#"^\s*([A-Za-z0-9_]{2,14})\s*-\s*([A-Za-z]{3})\s*$"#), let code = parts[1] {
+                        let up = code.uppercased()
+                        let type = category(up) ?? (up.rxTest("REC|GS\\d|^COM") ? "Training" : "Other duty")
+                        result.append(Duty(date: day, label: summary.trimmingCharacters(in: .whitespacesAndNewlines), category: type))
+                    } else {
+                        add(day, summary, calendar: true)
+                    }
                 }
             }
         } else {

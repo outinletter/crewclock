@@ -242,8 +242,8 @@ struct CrewLargeFlightView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .containerBackground(for: .widget) {
       ZStack {
-        CrewCityBackground(code: payload.arrivalAirport ?? "")
-        LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+        CrewCityBackground(code: payload.arrivalAirport ?? "").blur(radius: 4).scaleEffect(1.06)
+        LinearGradient(colors: [.black.opacity(0.42), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
       }
     }
   }
@@ -339,20 +339,28 @@ struct CrewFlightCardWidget: Widget {
     .supportedFamilies([.systemLarge])
   }
 }
-/// Repeating reminder / personal alarm: label, time and a bar that shrinks as the remaining time runs down.
+/// Repeating reminder / personal alarm: label and alarm time on the left, a large countdown on the right, and a bar that runs down.
 struct CrewReminderLiveView<Icon: View>: View {
   let state: CrewNextAlarmAttributes.ContentState
   let icon: Icon
+  private var ko: Bool { Locale.preferredLanguages.first?.hasPrefix("ko") == true }
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
       icon
-      VStack(alignment: .leading, spacing: 4) {
-        Text(state.label).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-        HStack(spacing: 4) {
-          Text("\(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm")) · -")
-          CrewRemainingTime(date: state.date)
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .center, spacing: 8) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(state.label).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(ko ? "알람" : "Alarm") \(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))")
+              .font(.system(size: 14, weight: .regular)).monospacedDigit().foregroundStyle(.primary.opacity(0.7))
+          }
+          Spacer(minLength: 4)
+          VStack(alignment: .trailing, spacing: 0) {
+            CrewRemainingTime(date: state.date, width: 110)
+              .font(.system(size: 30, weight: .bold)).minimumScaleFactor(0.7).lineLimit(1)
+            Text(ko ? "남음" : "left").font(.system(size: 12)).foregroundStyle(.primary.opacity(0.7))
+          }
         }
-        .font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(.primary.opacity(0.82))
         let total = TimeInterval(state.totalSeconds ?? 3600)
         let start = min(Date(), state.date.addingTimeInterval(-total))
         if state.date > Date() {
@@ -450,7 +458,7 @@ struct CrewNextAlarmActivity: Widget {
               .font(.system(size: 16, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 4) {
               Text(context.state.label).lineLimit(1)
-              Text("· -")
+              Text("·")
               CrewRemainingTime(date: context.state.date)
             }
             .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()

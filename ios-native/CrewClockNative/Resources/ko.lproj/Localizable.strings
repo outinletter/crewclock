@@ -322,3 +322,9 @@
 "A rest must end after it starts." = "휴식 종료는 시작보다 늦어야 합니다.";
 "Rest times must be within the flight." = "휴식 시간은 비행 시간 안이어야 합니다.";
 "Rest periods overlap." = "휴식 시간이 겹칩니다.";
+"Add flight" = "비행 추가";
+"Today" = "오늘";
+"Previous month" = "이전 달";
+"Next month" = "다음 달";
+"Other duty" = "기타 근무";
+"Arrivals" = "도착";

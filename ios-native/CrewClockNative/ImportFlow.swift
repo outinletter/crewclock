@@ -21,7 +21,6 @@ final class ImportCoordinator {
             }
         }
     }
-    var showMenu = false
     var showFiles = false
     var showPhotos = false
     var sheet: Sheet?
@@ -29,11 +28,27 @@ final class ImportCoordinator {
     var working = false
 }
 
-struct AddRosterToolbar: ToolbarContent {
+/// Pull-down menu with the ways to add flights.
+struct AddRosterMenu<Content: View>: View {
     @Environment(ImportCoordinator.self) private var importer
+    @ViewBuilder var label: () -> Content
+
+    var body: some View {
+        Menu {
+            Section("Files and images are read on this device only. Review before saving.") {
+                Button { importer.showFiles = true } label: { Label("Import PDF / ICS calendar", systemImage: "doc.badge.plus") }
+                Button { importer.showPhotos = true } label: { Label("Import roster image", systemImage: "photo") }
+                Button { importer.sheet = .text } label: { Label("Paste schedule text", systemImage: "doc.on.clipboard") }
+                Button { importer.sheet = .manual } label: { Label("Enter flight manually", systemImage: "square.and.pencil") }
+            }
+        } label: { label() }
+    }
+}
+
+struct AddRosterToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button { importer.showMenu = true } label: { Label("Add Roster", systemImage: "plus") }
+            AddRosterMenu { Label("Add Roster", systemImage: "plus") }
         }
     }
 }
@@ -51,15 +66,7 @@ struct RosterImportModifier: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var importer = importer
         content
-            .confirmationDialog("Add flight", isPresented: $importer.showMenu, titleVisibility: .visible) {
-                Button("Import PDF / ICS calendar") { importer.showFiles = true }
-                Button("Import roster image") { importer.showPhotos = true }
-                Button("Paste schedule text") { importer.sheet = .text }
-                Button("Enter flight manually") { importer.sheet = .manual }
-            } message: {
-                Text("Files and images are read on this device only. Review before saving.")
-            }
-            .fileImporter(isPresented: $importer.showFiles, allowedContentTypes: Self.fileTypes) { result in
+                        .fileImporter(isPresented: $importer.showFiles, allowedContentTypes: Self.fileTypes) { result in
                 guard case .success(let url) = result else { return }
                 load { try await RosterOCR.text(fromFile: url) }
             }

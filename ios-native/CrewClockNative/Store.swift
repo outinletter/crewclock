@@ -144,10 +144,17 @@ final class AppStore {
         return .intl
     }
 
+    /// Reminders that would ring while the aircraft is still arriving at this station (quick turn) are left out.
     func buildFlightAlarms(_ f: Flight) -> [AlarmRecord] {
-        settings.presetList(group(f, settings)).map { p in
+        let landing = flights.filter { $0.id != f.id && $0.departure < f.departure }
+            .max { $0.departure < $1.departure }
+            .flatMap { $0.to == f.from ? $0.arrival : nil }
+        return settings.presetList(group(f, settings)).filter { p in
+            guard let landing else { return true }
+            return f.departure.addingTimeInterval(-Double(p.minutes) * 60) >= landing
+        }.map { p in
             AlarmRecord(id: "\(f.id)_\(p.id)", label: p.label,
-                        time: f.departure.addingTimeInterval(-Double(p.minutes) * 60), kind: .flight, flightID: f.id)
+                        time: f.departure.addingTimeInterval(-Double(p.minutes) * 60), kind: .flight, armed: p.enabled, flightID: f.id)
         }
     }
 
@@ -189,7 +196,23 @@ final class AppStore {
         await publishSurfaces()
     }
 
+    /// Drops saved preset reminders that fall before the previous flight lands at the same station.
+    private func pruneInFlightAlarms() {
+        var drop = Set<String>()
+        for f in flights where f.departure > Date() {
+            let keep = Set(buildFlightAlarms(f).map(\.id))
+            for p in settings.presetList(group(f, settings)) {
+                let id = "\(f.id)_\(p.id)"
+                if !keep.contains(id) { drop.insert(id) }
+            }
+        }
+        let before = alarms.count
+        alarms.removeAll { drop.contains($0.id) }
+        if alarms.count != before { persist() }
+    }
+
     func start() async {
+        pruneInFlightAlarms()
         try? await AlarmEngine.sync(alarms, requestPermission: false)
         await refresh()
     }
@@ -423,11 +446,21 @@ final class AppStore {
             alarmsChanged = true
             let generated = buildFlightAlarms(f)
             let ids = Set(generated.map(\.id))
+            let oldPresets = Dictionary(previous.presetList(oldGroup).map { ("\(f.id)_\($0.id)", $0) }, uniquingKeysWith: { a, _ in a })
             for updated in generated {
                 if let i = alarms.firstIndex(where: { $0.id == updated.id }) {
-                    // Keep completion and pause state.
+                    // A moved reminder that is in the future again must ring again.
+                    if alarms[i].time != updated.time && updated.time > Date() {
+                        alarms[i].dismissed = false
+                        alarms[i].missed = false
+                    }
                     alarms[i].time = updated.time
                     alarms[i].label = updated.label
+                    // The preset's on/off switch drives the alarm only when it was flipped.
+                    if let old = oldPresets[updated.id], old.enabled != updated.armed {
+                        alarms[i].armed = updated.armed
+                        if updated.armed { alarms[i].dismissed = false; alarms[i].missed = false }
+                    }
                 } else if f.departure > Date() {
                     alarms.append(updated)
                 }
@@ -642,10 +675,34 @@ final class AppStore {
         return ribbon
     }
 
+    // MARK: Time bar
+
+    /// Preparation reminders and departure (or departure and arrival once airborne) for the Briefing and Roster bars.
+    func barNodes(_ f: Flight, now: Date) -> [CrewBarNode] {
+        let zone = shown(f.from) ?? deviceZone
+        if f.departure <= now, let arr = f.arrival, arr > f.departure {
+            return [CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure),
+                    CrewBarNode(time: Fmt.time(arr, zone: shown(f.to) ?? zone), label: L("Arrival"), date: arr)]
+        }
+        // Paused reminders stay on the card; only the list below dims them.
+        var list = flightAlarms(f).sorted { $0.time < $1.time }
+            .map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) }
+        list.append(CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure))
+        return CrewBarNode.window(list, now: now)
+    }
+
     // MARK: Roster day
 
     func flightsOn(_ day: String) -> [Flight] {
         sortedFlights.filter { Fmt.ymd($0.departure, zone: zone($0.from)) == day }
+    }
+
+    /// Flights that land on `day` (airport-local) after departing on an earlier day.
+    func flightsArriving(on day: String) -> [Flight] {
+        sortedFlights.filter { f in
+            guard let arrival = f.arrival else { return false }
+            return Fmt.ymd(arrival, zone: zone(f.to)) == day && Fmt.ymd(f.departure, zone: zone(f.from)) != day
+        }
     }
 
     func shiftRosterDay(_ days: Int) {

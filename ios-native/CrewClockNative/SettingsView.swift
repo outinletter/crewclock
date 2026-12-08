@@ -226,12 +226,28 @@ struct SettingsView: View {
         let presets = store.settings.presetList(group)
         return Section {
             ForEach(presets) { preset in
-                Button { editingPreset = PresetTarget(group: group, preset: preset) } label: {
-                    LabeledContent {
-                        Text(Fmt.offset(preset.minutes)).monospacedDigit().foregroundStyle(Color.ccMuted)
-                    } label: {
-                        Text(L(preset.label)).foregroundStyle(Color.ccInk)
+                HStack(spacing: 20) {
+                    Button { editingPreset = PresetTarget(group: group, preset: preset) } label: {
+                        LabeledContent {
+                            Text(Fmt.offset(preset.minutes)).monospacedDigit().foregroundStyle(Color.ccMuted)
+                        } label: {
+                            Text(L(preset.label)).foregroundStyle(preset.enabled ? Color.ccInk : Color.ccMuted)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    Toggle("", isOn: Binding(
+                        get: { preset.enabled },
+                        set: { on in
+                            update { s in
+                                var list = s.presets[group.rawValue] ?? group.defaults
+                                if let i = list.firstIndex(where: { $0.id == preset.id }) { list[i].enabled = on }
+                                s.presets[group.rawValue] = list
+                            }
+                        }))
+                        .labelsHidden()
+                        .accessibilityLabel(L(preset.label))
                 }
             }
             .onDelete { offsets in
@@ -269,6 +285,7 @@ struct HomeBaseRow: View {
                 Text(domestic ? L("Domestic") : L("International")).foregroundStyle(Color.ccInk)
                 TextField(domestic ? "GMP, CJU" : "ICN, PUS", text: $text)
                     .multilineTextAlignment(.trailing)
+                    .font(.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .focused($focused)

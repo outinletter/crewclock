@@ -60,6 +60,19 @@ struct Preset: Codable, Identifiable, Hashable {
     var id: String
     var label: String
     var minutes: Int
+    /// Off = the reminder is still listed but paused for every flight.
+    var enabled = true
+
+    init(id: String, label: String, minutes: Int, enabled: Bool = true) {
+        self.id = id; self.label = label; self.minutes = minutes; self.enabled = enabled
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        label = try c.decode(String.self, forKey: .label)
+        minutes = try c.decode(Int.self, forKey: .minutes)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    }
 }
 
 struct PrepTask: Codable, Identifiable, Hashable {
@@ -85,6 +98,21 @@ struct Duty: Codable, Identifiable, Hashable {
     var label: String
     var category: String
     var id: String { "\(date)|\(label)" }
+
+    /// Short roster code for the calendar cell: DO, RES, SBY, LO, ATC...
+    var code: String {
+        let word = label.uppercased().split(whereSeparator: { " -–/:".contains($0) }).first.map(String.init) ?? label.uppercased()
+        switch word {
+        case "RESERVE": return "RES"
+        case "STANDBY": return "SBY"
+        case "LAYOVER": return "LO"
+        case "TRAINING": return "TRN"
+        default:
+            var letters = String(word.drop(while: { $0.isNumber }))   // 78RECGS2 -> RECGS2
+            if letters.count > 6, letters.hasPrefix("COM") { letters = String(letters.dropFirst(3)) }   // COMRGS2 -> RGS2
+            return letters.count <= 6 ? letters : String(letters.prefix(4))
+        }
+    }
 }
 
 struct RestConfig: Codable, Equatable {

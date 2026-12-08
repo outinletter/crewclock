@@ -12,7 +12,7 @@ struct RosterView: View {
     @Environment(AppStore.self) private var store
     @State private var editing: EditTarget?
     @State private var editingFlight: Flight?
-    @State private var pickingDay = false
+    @State private var month = Date()
     @State private var deleting: Flight?
     @State private var delaying: Flight?
     @State private var listing = false
@@ -25,6 +25,7 @@ struct RosterView: View {
     }
 
     private var dayFlights: [Flight] { store.flightsOn(store.rosterDay) }
+    private var dayArrivals: [Flight] { store.flightsArriving(on: store.rosterDay) }
     private var dayDuties: [Duty] { store.duties.filter { $0.date == store.rosterDay } }
     private var dayDate: Date { Fmt.date(ymd: store.rosterDay) ?? Date() }
 
@@ -41,15 +42,7 @@ struct RosterView: View {
         NavigationStack {
             List {
                 Section {
-                    dayBar.cardRow()
-                    if let first = dayFlights.first {
-                        RosterDualClockCard(flight: first, nextAlarm: dayAlarms.first { $0.active && $0.time > Date() }).cardRow()
-                    } else {
-                        RosterClockCard(alarms: dayAlarms, day: dayDate, suffix: store.suffix).cardRow()
-                    }
-                    Text("\(Fmt.displayDate(dayDate, zone: "UTC")) · Departure local date")
-                        .font(.footnote).foregroundStyle(Color.ccMuted)
-                        .frame(maxWidth: .infinity, alignment: .center).cardRow()
+                    RosterMonthCard(month: $month).cardRow()
                 }
                 if dayFlights.isEmpty || !dayDuties.isEmpty {
                   Section {
@@ -64,11 +57,30 @@ struct RosterView: View {
                         }
                         .plainRow()
                     }
-                    if dayFlights.isEmpty {
+                    if dayFlights.isEmpty && dayArrivals.isEmpty {
                         Text("No flights on this day. Choose another date or import your roster.")
                             .foregroundStyle(Color.ccMuted).plainRow()
                     }
                   }
+                }
+                if !dayArrivals.isEmpty {
+                    Section {
+                        ForEach(dayArrivals) { f in
+                            Button {
+                                store.followUpcoming = false
+                                store.rosterDay = Fmt.ymd(f.departure, zone: store.zone(f.from))
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(f.number) · \(f.from) → \(f.to)").font(.headline).foregroundStyle(Color.ccInk)
+                                        Text("Arrives \(f.to) \(f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—") (\(store.suffix))")
+                                            .font(.caption).foregroundStyle(Color.ccMuted)
+                                    }
+                                } icon: { Image(systemName: "airplane.arrival") }
+                            }
+                            .plainRow()
+                        }
+                    } header: { Text("Arrivals") }
                 }
                 ForEach(dayFlights) { f in flightSection(f) }
             }
@@ -91,11 +103,11 @@ struct RosterView: View {
             }
             .sheet(isPresented: $listing) { RosterListSheet() }
             .sheet(isPresented: $showingStats) { FlightStatsScreen(day: dayDate, dayFlights: dayFlights) }
-            .onAppear { store.followUpcomingDay() }
+            .onAppear { store.followUpcomingDay(); syncMonth() }
             .onChange(of: store.flights) { _, _ in store.followUpcomingDay() }
             .sheet(item: $editing) { target in ReminderSheet(flight: target.flight, existing: target.alarm) }
             .sheet(item: $editingFlight) { f in FlightEditorSheet(existing: f, home: store.home) }
-            .sheet(isPresented: $pickingDay) { dayPicker }
+            .onChange(of: store.rosterDay) { _, _ in syncMonth() }
             .sheet(item: $delaying) { f in DelaySheet(flight: f) }
             .confirmationDialog("Delete this flight?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
@@ -106,40 +118,11 @@ struct RosterView: View {
         }
     }
 
-    private var dayBar: some View {
-        HStack {
-            Button { store.shiftRosterDay(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                .accessibilityLabel("Previous day")
-            Spacer()
-            Button { pickingDay = true } label: {
-                VStack(spacing: 2) {
-                    Text(Fmt.format(dayDate, "EEE, MMM d", zone: "UTC")).font(.headline)
-                    Text("Tap to choose a date").font(.caption).foregroundStyle(Color.ccMuted)
-                }
-            }
-            Spacer()
-            Button { store.shiftRosterDay(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                .accessibilityLabel("Next day")
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(Color.ccInk)
-        .padding(.horizontal, 4)
-        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private var dayPicker: some View {
-        NavigationStack {
-            DatePicker("Date", selection: Binding(
-                get: { dayDate },
-                set: { store.followUpcoming = false; store.rosterDay = Fmt.ymd($0, zone: "UTC") }), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .environment(\.timeZone, TimeZone(identifier: "UTC")!)
-                .padding()
-                .navigationTitle("Choose date")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { pickingDay = false } } }
-        }
-        .presentationDetents([.medium, .large])
+    private func syncMonth() {
+        guard let d = Fmt.date(ymd: store.rosterDay) else { return }
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        if let first = c.date(from: c.dateComponents([.year, .month], from: d)) { month = first }
     }
 
     private func flightSection(_ f: Flight) -> some View {
@@ -153,6 +136,7 @@ struct RosterView: View {
                     Text("\(f.number) · \(f.from) → \(f.to)").font(.headline).foregroundStyle(Color.ccInk)
                     Text(flightTimes(f)).font(.caption).foregroundStyle(Color.ccMuted)
                     if let base = baseLine(f) { Text(base).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted) }
+                    if let report = store.reportLine(f) { Text(report).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted) }
                 }
                 Spacer()
                 Menu {
@@ -166,13 +150,10 @@ struct RosterView: View {
                 }
             }
             .listRowBackground(Color.ccBlueSoft)
-            let stops = store.flightAlarms(f).filter(\.active).sorted { $0.time < $1.time }
-                .map { CrewTimelineStop(label: L($0.label), date: $0.time) }
-            if stops.count > 1 {
-                CrewTimelineBar(stops: stops, zone: store.shown(f.from) ?? store.deviceZone, large: true)
-                    .padding(.vertical, 6).plainRow()
+            TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                CrewTimeBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
             }
-            ForEach(store.flightAlarms(f)) { a in alarmRow(a, f) }
+            .padding(.vertical, 6).plainRow()
             if let gap = store.groundGap(before: f) {
                 Label("Ground time before · \(AppStore.gapText(gap.minutes)) since \(gap.previous.number)", systemImage: "clock")
                     .font(.footnote).foregroundStyle(Color.ccMuted).plainRow()
@@ -200,44 +181,11 @@ struct RosterView: View {
     }
 
     private func flightTimes(_ f: Flight) -> String {
-        let dep = "Departs \(f.from) \(Fmt.time(f.departure, zone: store.shown(f.from))) (\(store.suffix))"
-        guard let arrival = f.arrival else { return dep }
-        return dep + " · Arrives \(f.to) \(Fmt.time(arrival, zone: store.shown(f.to))) (\(store.suffix))"
+        let dep = "\(f.from) \(Fmt.time(f.departure, zone: store.shown(f.from)))"
+        guard let arrival = f.arrival else { return dep + " (\(store.suffix))" }
+        return dep + " → \(f.to) \(Fmt.time(arrival, zone: store.shown(f.to))) (\(store.suffix))"
     }
 
-    private func alarmRow(_ a: AlarmRecord, _ f: Flight) -> some View {
-        let status = store.status(a)
-        let offset = Int(f.departure.timeIntervalSince(a.time) / 60)
-        let passed = !a.dismissed && a.time < Date()
-        return Button { editing = EditTarget(flight: f, alarm: a) } label: {
-            HStack(spacing: 10) {
-                Text(Fmt.time(a.time, zone: store.shown(f.from)) + " (\(store.suffix))")
-                    .font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
-                Text(L(a.label)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
-                Spacer()
-                if !store.settings.displayUTC {
-                    Text(baseTime(a.time)).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted)
-                }
-                Text(Fmt.offset(offset)).font(.caption).foregroundStyle(Color.ccMuted)
-                if !["Scheduled", "Done"].contains(status) {
-                    Image(systemName: status == "Paused" ? "pause.circle" : "info.circle")
-                        .foregroundStyle(status == "Paused" ? Color.ccMuted : Color.orange)
-                        .accessibilityLabel(L(status))
-                }
-            }
-            .opacity(passed ? 0.4 : 1)
-        }
-        .plainRow()
-        .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { Task { await store.run { try await store.deleteAlarm(a.id) } } } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            Button { Task { await store.run { try await store.toggleAlarm(a.id, armed: !a.armed) } } } label: {
-                Label(a.armed ? "Pause" : "Resume", systemImage: a.armed ? "pause" : "play")
-            }
-            .tint(.ccGround)
-        }
-    }
 }
 
 /// Shows the selected day's alarms in order: the next one is drawn boldly,
@@ -481,5 +429,177 @@ struct ZoneClock: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel("\(caption) \(String(format: "%02d:%02d", hour, minute))")
+    }
+}
+
+
+/// Month grid for the Roster: flights and duty days at a glance; tapping a day shows it below.
+struct RosterMonthCard: View {
+    @Environment(AppStore.self) private var store
+    @Binding var month: Date
+
+    private var locale: Locale { Locale(identifier: store.settings.language.rawValue) }
+    private var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        c.locale = locale
+        return c
+    }
+    private var title: String {
+        month.formatted(Date.FormatStyle(timeZone: TimeZone(identifier: "UTC")!).year().month(.wide).locale(locale))
+    }
+    private var weekdays: [String] {
+        let c = calendar, symbols = c.shortWeekdaySymbols, shift = c.firstWeekday - 1
+        return Array(symbols[shift...] + symbols[..<shift])
+    }
+    private var cells: [Date?] {
+        let c = calendar
+        guard let range = c.range(of: .day, in: .month, for: month) else { return [] }
+        let lead = (c.component(.weekday, from: month) - c.firstWeekday + 7) % 7
+        var out: [Date?] = Array(repeating: nil, count: lead)
+        for d in range { out.append(c.date(byAdding: .day, value: d - 1, to: month)) }
+        return out
+    }
+
+    var body: some View {
+        let flights = Dictionary(grouping: store.flights) { Fmt.ymd($0.departure, zone: store.zone($0.from)) }
+            .mapValues { $0.sorted { $0.departure < $1.departure } }
+        let arrivals = Dictionary(grouping: store.flights.filter { f in
+            guard let a = f.arrival else { return false }
+            return Fmt.ymd(a, zone: store.zone(f.to)) != Fmt.ymd(f.departure, zone: store.zone(f.from))
+        }) { Fmt.ymd($0.arrival ?? $0.departure, zone: store.zone($0.to)) }
+        let duties = Dictionary(grouping: store.duties, by: \.date)
+        let layovers = layoverDays(duties: duties)
+        let today = Fmt.ymd(Date(), zone: store.deviceZone)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+        return VStack(spacing: 6) {
+            HStack {
+                Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Previous month")
+                Spacer()
+                Text(title).font(.headline)
+                Spacer()
+                Button("Today") {
+                    store.followUpcoming = false
+                    store.rosterDay = today
+                }
+                .font(.subheadline.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+                Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Next month")
+            }
+            .buttonStyle(.borderless)
+            LazyVGrid(columns: columns, spacing: 2) {
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
+                    Text(name).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+                }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
+                    if let date {
+                        let key = Fmt.ymd(date, zone: "UTC")
+                        cell(date, key: key, flights: flights[key] ?? [], arrivals: arrivals[key] ?? [], duties: duties[key] ?? [], layover: layovers[key], today: key == today)
+                    } else {
+                        Color.clear.frame(minHeight: 62)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 8).padding(.bottom, 8)
+        .foregroundStyle(Color.ccInk)
+        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func step(_ months: Int) {
+        if let next = calendar.date(byAdding: .month, value: months, to: month) { month = next }
+    }
+
+    /// Days between an arrival at an outstation and the next departure from it.
+    private func layoverDays(duties: [String: [Duty]]) -> [String: String] {
+        let bases = Set(store.settings.codes(domestic: false) + store.settings.codes(domestic: true))
+        let list = store.sortedFlights
+        var out: [String: String] = [:]
+        for i in list.indices.dropLast() {
+            let a = list[i], b = list[i + 1]
+            guard let arr = a.arrival, a.to == b.from, !bases.contains(a.to) else { continue }
+            let first = Fmt.ymd(arr, zone: store.zone(a.to)), last = Fmt.ymd(b.departure, zone: store.zone(b.from))
+            guard var day = Fmt.date(ymd: first) else { continue }
+            while true {
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+                let key = Fmt.ymd(day, zone: "UTC")
+                if key >= last { break }
+                if duties[key] == nil { out[key] = a.to }
+            }
+        }
+        return out
+    }
+
+    /// Departure time, plus the arrival time when zoomed in and the flight lands the same day.
+    private func span(_ f: Flight, _ detailed: Bool) -> String {
+        let dep = Fmt.time(f.departure, zone: store.shown(f.from))
+        guard detailed, let a = f.arrival,
+              Fmt.ymd(a, zone: store.zone(f.to)) == Fmt.ymd(f.departure, zone: store.zone(f.from)) else { return dep }
+        return "\(dep)\n\(Fmt.time(a, zone: store.shown(f.to)))"
+    }
+
+    /// Airport and time of the day's first event (departure, or arrival on a later date); layover days show the airport only.
+    private func marker(_ flights: [Flight], _ arrivals: [Flight], _ duties: [Duty], _ layover: String?, detailed: Bool = false) -> (top: String, bottom: String?) {
+        if flights.count == 2, arrivals.isEmpty, flights[0].from == flights[1].to, flights[0].to == flights[1].from {
+            return ("\(flights[0].from)·\(flights[0].to)", span(flights[0], detailed))
+        }
+        var events: [(Date, String, String)] = flights.map { ($0.departure, $0.from, Fmt.time($0.departure, zone: store.shown($0.from))) }
+        events += arrivals.compactMap { f in f.arrival.map { ($0, f.to, Fmt.time($0, zone: store.shown(f.to))) } }
+        events.sort { $0.0 < $1.0 }
+        if let first = events.first {
+            let time = detailed && flights.first?.departure == first.0 ? span(flights[0], true) : first.2
+            return (first.1, time + (events.count > 1 ? "+\(events.count - 1)" : ""))
+        }
+        if let duty = duties.first { return (duty.code + (duties.count > 1 ? "+" : ""), nil) }
+        if let layover { return (layover, nil) }
+        return (" ", nil)
+    }
+
+    private func spoken(_ date: Date, flights: [Flight], arrivals: [Flight], duties: [Duty]) -> String {
+        var parts: [String] = [Fmt.displayDate(date, zone: "UTC")]
+        for f in flights {
+            let time = Fmt.time(f.departure, zone: store.shown(f.from))
+            parts.append("\(f.number) \(f.from) \(f.to) \(time)")
+        }
+        for f in arrivals {
+            let time = f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? ""
+            parts.append("\(f.number) arrives \(f.to) \(time)")
+        }
+        for d in duties { parts.append(d.label) }
+        return parts.joined(separator: ", ")
+    }
+
+    private func cell(_ date: Date, key: String, flights: [Flight], arrivals: [Flight], duties: [Duty], layover: String? = nil, today: Bool) -> some View {
+        let hasFlight = !flights.isEmpty || !arrivals.isEmpty
+        let selected = key == store.rosterDay
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let off = !hasFlight && duties.first?.category == "Off / leave"
+        return Button {
+            store.followUpcoming = false
+            store.rosterDay = key
+        } label: {
+            VStack(spacing: 0) {
+                Text("\(calendar.component(.day, from: date))")
+                    .font(.callout.weight(today || selected ? .bold : .regular).monospacedDigit())
+                let mark = marker(flights, arrivals, duties, layover, detailed: true)
+                Text(mark.top)
+                    .font(.caption2.weight(.semibold).monospaced()).lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(selected ? Color.white : (hasFlight ? Color.ccBlue : (layover != nil && duties.isEmpty ? Color.ccBlue.opacity(0.6) : (off || duties.isEmpty ? Color.ccMuted : Color.orange))))
+                if let bottom = mark.bottom {
+                    Text(bottom).font(.caption2.monospacedDigit()).lineSpacing(-1).lineLimit(2).minimumScaleFactor(0.5)
+                        .foregroundStyle(selected ? Color.white.opacity(0.9) : Color.ccMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .foregroundStyle(selected ? Color.white : (off ? Color.ccMuted : Color.ccInk))
+            .background(selected ? Color.ccBlue : (hasFlight ? Color.ccBlueSoft : Color.clear), in: shape)
+            .overlay { if today && !selected { shape.stroke(Color.ccBlue, lineWidth: 1.5) } }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken(date, flights: flights, arrivals: arrivals, duties: duties) + (layover.map { ", layover \($0)" } ?? ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
