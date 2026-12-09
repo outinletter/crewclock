@@ -465,9 +465,8 @@ struct RosterMonthCard: View {
         let flights = Dictionary(grouping: store.flights) { Fmt.ymd($0.departure, zone: store.zone($0.from)) }
             .mapValues { $0.sorted { $0.departure < $1.departure } }
         let arrivals = Dictionary(grouping: store.flights.filter { f in
-            guard let a = f.arrival else { return false }
-            return Fmt.ymd(a, zone: store.zone(f.to)) != Fmt.ymd(f.departure, zone: store.zone(f.from))
-        }) { Fmt.ymd($0.arrival ?? $0.departure, zone: store.zone($0.to)) }
+            Fmt.ymd(store.estimatedEnd(f), zone: store.zone(f.to)) != Fmt.ymd(f.departure, zone: store.zone(f.from))
+        }) { Fmt.ymd(store.estimatedEnd($0), zone: store.zone($0.to)) }
         let duties = Dictionary(grouping: store.duties, by: \.date)
         let layovers = layoverDays(duties: duties)
         let today = Fmt.ymd(Date(), zone: store.deviceZone)
@@ -546,7 +545,7 @@ struct RosterMonthCard: View {
             return ("\(flights[0].from)·\(flights[0].to)", span(flights[0], detailed))
         }
         var events: [(Date, String, String)] = flights.map { ($0.departure, $0.from, Fmt.time($0.departure, zone: store.shown($0.from))) }
-        events += arrivals.compactMap { f in f.arrival.map { ($0, f.to, Fmt.time($0, zone: store.shown(f.to))) } }
+        events += arrivals.map { f in (store.estimatedEnd(f), f.to, (f.arrival == nil ? "~" : "") + Fmt.time(store.estimatedEnd(f), zone: store.shown(f.to))) }
         events.sort { $0.0 < $1.0 }
         if let first = events.first {
             let time = detailed && flights.first?.departure == first.0 ? span(flights[0], true) : first.2

@@ -337,6 +337,7 @@ final class AppStore {
             if let old = try matchingFlight(p), let index = flights.firstIndex(where: { $0.id == old.id }) {
                 f.id = old.id
                 let shift = f.departure.timeIntervalSince(old.departure)
+                if f.arrival == nil, let oldArrival = old.arrival { f.arrival = oldArrival.addingTimeInterval(shift) }
                 let had = !flightAlarms(old).isEmpty
                 flights[index] = f
                 for i in alarms.indices where alarms[i].kind == .flight && alarms[i].flightID == old.id {

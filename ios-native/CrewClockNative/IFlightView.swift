@@ -517,16 +517,28 @@ extension AppStore {
             if d.isFlight {
                 let number = d.code.replacingOccurrences(of: " ", with: "")
                 guard number.rxTest("^[A-Z0-9]{2}\\d{1,4}[A-Z]?$"),
-                      let m = d.text.rxFirst(#"([A-Z]{3})\s+(\d{1,2}):(\d{2})\s*-\s*([A-Z]{3})(?:\s+(\d{1,2}):(\d{2}))?"#),
-                      let from = m[1], let h = m[2].flatMap(Int.init), let mi = m[3].flatMap(Int.init), let to = m[4],
-                      let fromZone = zone(from), let dep = Self.localDate(key, h, mi, zone: fromZone) else { continue }
+                      let m = d.text.rxFirst(#"([A-Z]{3})\s+(?:(\d{1,2}):(\d{2}))?\s*-\s*([A-Z]{3})(?:\s+(\d{1,2}):(\d{2}))?"#),
+                      let from = m[1], let to = m[4], let fromZone = zone(from), zone(to) != nil else { continue }
+                func seoulKey(_ date: Date) -> String {
+                    let k = seoul.dateComponents([.year, .month, .day], from: date)
+                    return String(format: "%04d-%02d-%02d", k.year ?? 0, k.month ?? 0, k.day ?? 0)
+                }
+                // The portal's day is the Seoul date of the departure; the local date can be one day earlier.
+                var dep: Date?
+                if let h = m[2].flatMap(Int.init), let mi = m[3].flatMap(Int.init) {
+                    let options = (-1...1).compactMap { Self.localDate(key, h, mi, zone: fromZone, dayOffset: $0) }
+                    dep = options.first { seoulKey($0) == key } ?? Self.localDate(key, h, mi, zone: fromZone)
+                } else {
+                    // Return sectors list only the arrival time: take the departure from the roster flight already stored.
+                    dep = flights.first { $0.number == number && $0.from == from && $0.to == to && seoulKey($0.departure) == key }?.departure
+                }
+                guard let dep else { continue }
                 var arrival: Date?
                 if let toZone = zone(to), let ah = m[5].flatMap(Int.init), let am = m[6].flatMap(Int.init) {
                     let options = (-1...2).compactMap { Self.localDate(key, ah, am, zone: toZone, dayOffset: $0) }
                         .filter { $0.timeIntervalSince(dep) >= 1800 }
                     arrival = options.min()
                 }
-                guard zone(to) != nil else { continue }
                 var p = ParsedFlight(id: "\(number)|\(from)|\(Int(dep.timeIntervalSince1970))", number: number, from: from, to: to, departure: dep, arrival: arrival)
                 if p.arrival == nil, let old = try? matchingFlight(p), old.departure == dep { p.arrival = old.arrival }
                 parsed.append(p)
