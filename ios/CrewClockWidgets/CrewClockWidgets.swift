@@ -18,11 +18,13 @@ struct CrewLargeBackground: View {
   var body: some View {
     ZStack {
       if UIImage(named: "WidgetFlightBackground") != nil {
+        // Anchor to the trailing edge so the wing stays visible when the photo is cropped to the widget.
         Image("WidgetFlightBackground").resizable().scaledToFill()
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing).clipped()
       } else {
         LinearGradient(colors: [Color(red: 0.03, green: 0.09, blue: 0.25), Color(red: 0.16, green: 0.33, blue: 0.64), Color(red: 0.95, green: 0.62, blue: 0.38)], startPoint: .top, endPoint: .bottom)
       }
-      LinearGradient(colors: [Color.black.opacity(0.18), Color.black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+      LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.2)], startPoint: .top, endPoint: .bottom)
     }
   }
 }
@@ -145,7 +147,7 @@ struct CrewNextAlarmView: View {
     .padding(18)
     .background(
       RoundedRectangle(cornerRadius: 28, style: .continuous)
-        .fill(LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.30).opacity(0.82), Color(red: 0.03, green: 0.10, blue: 0.22).opacity(0.78)], startPoint: .top, endPoint: .bottom))
+        .fill(LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.30).opacity(0.50), Color(red: 0.03, green: 0.10, blue: 0.22).opacity(0.42)], startPoint: .top, endPoint: .bottom))
     )
     .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(accent.opacity(0.55), lineWidth: 1))
   }
