@@ -99,7 +99,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Flight duty")
                 } footer: {
-                    Text("Show-up (report) time and FDP appear on the Briefing card. UTC shows Z times instead of airport-local time. Check your operator's limits; this is not an official calculation.")
+                    Text("Show-up (report) time appears on the flight time bar. UTC shows Z times instead of airport-local time. Check your operator's limits; this is not an official calculation.")
                 }
                 .plainRow()
 

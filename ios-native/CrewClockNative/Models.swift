@@ -201,7 +201,7 @@ struct AppSettings: Codable, Equatable {
     var restPlans: [String: RestConfig] = [:]
     /// Show flight times in UTC (Z) instead of airport-local time.
     var displayUTC = false
-    /// Minutes before departure that duty starts; 0 hides report time and FDP.
+    /// Minutes before departure that duty starts; 0 hides the show-up time.
     var reportMinutes = 0
 
     func presetList(_ group: PresetGroup) -> [Preset] {

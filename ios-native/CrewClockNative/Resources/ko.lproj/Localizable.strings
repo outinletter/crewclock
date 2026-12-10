@@ -114,7 +114,8 @@
 "Settings" = "설정";
 "Show in Briefing" = "브리핑에 표시";
 "Show times in UTC" = "UTC로 시간 표시";
-"Show-up (report) time and FDP appear on the Briefing card. UTC shows Z times instead of airport-local time. Check your operator's limits; this is not an official calculation." = "쇼업(보고) 시각과 FDP가 브리핑 카드에 표시됩니다. UTC는 공항 현지 시각 대신 Z 시각을 보여 줍니다. 운항사 기준을 확인하세요. 공식 계산이 아닙니다.";
+"Show-up (report) time appears on the flight time bar. UTC shows Z times instead of airport-local time. Check your operator's limits; this is not an official calculation." = "쇼업(보고) 시각이 비행 시간 바에 표시됩니다. UTC는 공항 현지 시각 대신 Z 시각을 보여 줍니다. 운항사 기준을 확인하세요. 공식 계산이 아닙니다.";
+"Show-up" = "쇼업";
 "Show-up before departure" = "출발 전 쇼업 시간";
 "Sign in to the crew portal to save this and next month's crew lists. They appear on the Briefing flight card." = "크루 포털에 로그인하면 이번 달과 다음 달 편조 목록이 저장되며 브리핑 비행 카드에 표시됩니다.";
 "Sign in once to download this month and next month." = "한 번 로그인하면 이번 달과 다음 달을 내려받습니다.";

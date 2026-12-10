@@ -283,7 +283,7 @@ final class AppStore {
             departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970,
             language: settings.language.rawValue,
             departureZone: next.flatMap { shown($0.from) },
-            reportLine: next.flatMap(reportLine), restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
+            restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
             arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home,
             reportAt: settings.reportMinutes > 0 ? next.map { $0.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 } : nil)
         do {
@@ -508,15 +508,6 @@ final class AppStore {
         return sortedFlights.filter { ($0.arrival ?? .distantPast) > now }
     }
 
-    /// "Report 09:45 (L) · FDP 17h 15m" for widgets; nil when show-up time is off.
-    func reportLine(_ f: Flight) -> String? {
-        let minutes = settings.reportMinutes
-        guard minutes > 0 else { return nil }
-        let at = f.departure.addingTimeInterval(-Double(minutes) * 60)
-        let fdp = f.arrival.map { " · FDP \(Fmt.span(Int($0.timeIntervalSince(at) / 60)))" } ?? ""
-        return "\(L("Report")) \(Fmt.time(at, zone: shown(f.from))) (\(suffix))\(fdp)"
-    }
-
     /// Operating pilots from the iFlight crew cache: captains (P1/P2) and first officers (F1/F2).
     /// Rows "C\tP1 NAME\tP2 NAME" / "F\t..." (tab-separated) so the widget can align them in columns.
     func crewLines(_ f: Flight) -> [String]? {
@@ -704,11 +695,16 @@ final class AppStore {
                     CrewBarNode(time: Fmt.time(arr, zone: shown(f.to) ?? zone), label: L("Arrival"), date: arr)]
         }
         // Paused reminders stay on the card; only the list below dims them.
-        var list = flightAlarms(f).sorted { $0.time < $1.time }
-            .map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) }
-        list.append(CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure))
-        return CrewBarNode.window(list, now: now)
+        let report = settings.reportMinutes > 0 ? f.departure.addingTimeInterval(-Double(settings.reportMinutes) * 60) : nil
+        return CrewBarNode.slots(
+            reminders: flightAlarms(f).map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) },
+            showUp: report.map { CrewBarNode(time: Fmt.time($0, zone: zone), label: L("Show-up"), date: $0) },
+            departure: CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure),
+            now: now)
     }
+
+    /// Reminder times that will not ring, so the time bar's plane skips them.
+    func silentTimes(_ f: Flight) -> Set<Date> { Set(flightAlarms(f).filter { !$0.active }.map(\.time)) }
 
     // MARK: Roster day
 

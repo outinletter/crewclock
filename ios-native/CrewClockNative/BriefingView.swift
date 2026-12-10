@@ -209,10 +209,9 @@ struct BriefingView: View {
                 }
             }
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                CrewTimeBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
+                CrewStepBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, silent: store.silentTimes(f), tint: Color.ccInk, accent: Color.ccBlue)
             }
             nextAlarmLine(f)
-            dutyLines(f)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,17 +242,6 @@ struct BriefingView: View {
         } else {
             Label("No upcoming alarm for this flight", systemImage: "alarm")
                 .font(.subheadline).foregroundStyle(Color.ccMuted)
-        }
-    }
-
-    @ViewBuilder
-    private func dutyLines(_ f: Flight) -> some View {
-        let report = store.settings.reportMinutes
-        if report > 0 {
-            let at = f.departure.addingTimeInterval(-Double(report) * 60)
-            let fdp = f.arrival.map { " · FDP \(Fmt.span(Int($0.timeIntervalSince(at) / 60)))" } ?? ""
-            Label("Report \(Fmt.time(at, zone: store.shown(f.from))) (\(store.suffix))\(fdp)", systemImage: "person.badge.clock")
-                .font(.subheadline).foregroundStyle(Color.ccInk)
         }
     }
 

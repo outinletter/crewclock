@@ -280,73 +280,19 @@ struct CrewProgressBar: View {
               CrewBarNode(time: payload.arrivalTime ?? "—", label: payload.tr("Arrival", "도착"), date: arr)]
     }
     let zone = payload.departureZone
-    // Four slots: two of the user's own reminders, show-up and departure. Boarding is left off the bar (its alarm still rings).
+    func node(_ a: CrewSurfaceAlarm) -> CrewBarNode { CrewBarNode(time: CrewSurfaceAlarm.format(a.date, zone: zone ?? a.zone, pattern: "HH:mm"), label: a.label, date: a.date) }
     let mine = (payload.alarms + (payload.pausedAlarms ?? []))
       .filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }
-      .filter { !$0.label.contains("탑승") && !$0.label.localizedCaseInsensitiveContains("boarding") }
-      .sorted { $0.at < $1.at }
     let report = payload.reportAt.map { Date(timeIntervalSince1970: $0) }
-    let slots = report == nil ? 3 : 2
-    let ahead = mine.filter { $0.date > now }.prefix(slots)
-    let behind = mine.filter { $0.date <= now }.suffix(slots - ahead.count)
-    var list = (Array(behind) + Array(ahead))
-      .map { CrewBarNode(time: CrewSurfaceAlarm.format($0.date, zone: zone ?? $0.zone, pattern: "HH:mm"), label: $0.label, date: $0.date) }
-    if let report { list.append(CrewBarNode(time: CrewSurfaceAlarm.format(report, zone: zone ?? payload.homeZone ?? "UTC", pattern: "HH:mm"), label: payload.tr("Show-up", "쇼업"), date: report)) }
-    if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
-    return list.sorted { $0.date < $1.date }
-  }
-  /// Short forms of the built-in English reminder names, so they fit under the bar. Custom names are left as typed.
-  private func short(_ label: String) -> String {
-    ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Boarding time": "Boarding", "Departure": "Depart",
-     "Arrival": "Arrive", "Wake Up (Overseas)": "Wake Up", "Hotel Checkout": "Checkout"][label] ?? label
-  }
-  /// The next time ahead on the bar, skipping reminders that will not ring.
-  private func nextIndex(_ list: [CrewBarNode]) -> Int {
-    let silent = Set((payload.pausedAlarms ?? []).map(\.date))
-    return list.firstIndex { $0.date > now && !silent.contains($0.date) }
-      ?? list.firstIndex { $0.date > now }
-      ?? max(0, list.count - 1)
+    return CrewBarNode.slots(
+      reminders: mine.map(node),
+      showUp: report.map { CrewBarNode(time: CrewSurfaceAlarm.format($0, zone: zone ?? payload.homeZone ?? "UTC", pattern: "HH:mm"), label: payload.tr("Show-up", "쇼업"), date: $0) },
+      departure: departure.map { CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: $0) },
+      now: now)
   }
   var body: some View {
-    let list = nodes, next = nextIndex(list)
-    // A long custom name wraps onto a second line, so leave room for it.
-    let wraps = list.contains { short($0.label).count > 10 && short($0.label).contains(" ") }
-    GeometryReader { geo in
-      let w = geo.size.width, r: CGFloat = 11
-      let step = list.count > 1 ? (w - 2 * r) / CGFloat(list.count - 1) : 0
-      let x: (Int) -> CGFloat = { list.count > 1 ? r + CGFloat($0) * step : w / 2 }
-      let slot = list.count > 1 ? step : w
-      ZStack(alignment: .topLeading) {
-        Capsule().fill(crewAccent.opacity(0.65)).frame(width: max(0, w - 2 * r), height: 2.5).offset(x: r, y: r - 1.25)
-        Capsule().fill(Color.blue).frame(width: max(0, x(next) - r), height: 2.5).offset(x: r, y: r - 1.25)
-        ForEach(Array(list.enumerated()), id: \.offset) { i, node in
-          // First and last labels hug the margins; the others sit centred under their dot.
-          let first = i == 0 && list.count > 1, last = i == list.count - 1 && list.count > 1
-          let width = first || last ? slot * 0.7 : slot - 6
-          let left = first ? 0 : (last ? w - width : x(i) - width / 2)
-          Circle().fill(.white).frame(width: 9, height: 9).offset(x: x(i) - 4.5, y: r - 4.5)
-          VStack(alignment: first ? .leading : (last ? .trailing : .center), spacing: 1) {
-            Text(node.time).font(.system(size: 17 * k, weight: .bold)).monospacedDigit().lineLimit(1)
-            Text(short(node.label)).font(.system(size: 13 * k, weight: .semibold)).lineLimit(wraps ? 2 : 1)
-              .multilineTextAlignment(first ? .leading : (last ? .trailing : .center))
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          .minimumScaleFactor(0.6)
-          .foregroundStyle(i == next ? crewAccent : .white)
-          .opacity(node.date < now ? 0.6 : 1)
-          .frame(width: width, alignment: first ? .leading : (last ? .trailing : .center))
-          .offset(x: left, y: 2 * r + 4 * k)
-        }
-        if !list.isEmpty {
-          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-            .frame(width: 2 * r, height: 2 * r).background(Color.blue, in: Circle()).overlay(Circle().stroke(crewAccent, lineWidth: 1.5))
-            .offset(x: x(next) - r)
-        }
-      }
-    }
-    .frame(height: 22 + 4 * k + (wraps ? 54 : 38) * k)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(list.map { $0.time + " " + $0.label }.joined(separator: ", "))
+    CrewStepBar(nodes: nodes, now: now, silent: Set((payload.pausedAlarms ?? []).map(\.date)),
+                accent: crewAccent, timeSize: 17 * k, labelSize: 13 * k, gap: 4 * k)
   }
 }
 
@@ -414,7 +360,6 @@ struct CrewLargeFlightView: View {
       }
       Spacer(minLength: 0)
       CrewProgressBar(payload: payload, now: now, k: k)
-      if level <= 1, let line = payload.reportLine { Text(line).font(.system(size: 12 * k, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
       if level <= 0, let line = payload.restLine { Text(line).font(.system(size: 12 * k, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
       Spacer(minLength: 0)
       if level <= 2, let crew = payload.crewLines, !crew.isEmpty {

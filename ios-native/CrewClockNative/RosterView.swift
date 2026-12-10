@@ -136,7 +136,6 @@ struct RosterView: View {
                     Text("\(f.number) · \(f.from) → \(f.to)").font(.headline).foregroundStyle(Color.ccInk)
                     Text(flightTimes(f)).font(.caption).foregroundStyle(Color.ccMuted)
                     if let base = baseLine(f) { Text(base).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted) }
-                    if let report = store.reportLine(f) { Text(report).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted) }
                 }
                 Spacer()
                 Menu {
@@ -151,7 +150,7 @@ struct RosterView: View {
             }
             .listRowBackground(Color.ccBlueSoft)
             TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                CrewTimeBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, tint: Color.ccInk, timeSize: 17, labelSize: 13)
+                CrewStepBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, silent: store.silentTimes(f), tint: Color.ccInk, accent: Color.ccBlue)
             }
             .padding(.vertical, 6).plainRow()
             if let gap = store.groundGap(before: f) {

@@ -42,7 +42,6 @@ struct CrewSurfacePayload: Codable {
   var arrivalAt: Double? = nil
   var language: String? = nil
   var departureZone: String? = nil
-  var reportLine: String? = nil
   var restLine: String? = nil
   var crewLines: [String]? = nil
   var arrivalZone: String? = nil
@@ -148,6 +147,82 @@ struct CrewTimeBar: View {
         }
       }
     }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(nodes.map { $0.time + " " + $0.label }.joined(separator: ", "))
+  }
+}
+
+extension CrewBarNode {
+  /// Four slots shared by the widget, Briefing and Roster: two of the user's reminders, show-up and departure.
+  /// Boarding is left off the bar (its alarm still rings). Without a show-up time a third reminder takes its place.
+  static func slots(reminders: [CrewBarNode], showUp: CrewBarNode?, departure: CrewBarNode?, now: Date) -> [CrewBarNode] {
+    let mine = reminders.filter { !$0.label.contains("탑승") && !$0.label.localizedCaseInsensitiveContains("boarding") }.sorted { $0.date < $1.date }
+    let count = showUp == nil ? 3 : 2
+    let ahead = mine.filter { $0.date > now }.prefix(count)
+    let behind = mine.filter { $0.date <= now }.suffix(count - ahead.count)
+    return (Array(behind) + Array(ahead) + [showUp, departure].compactMap { $0 }).sorted { $0.date < $1.date }
+  }
+}
+
+/// Edge-to-edge time bar with the plane on the next time ahead.
+struct CrewStepBar: View {
+  let nodes: [CrewBarNode]
+  let now: Date
+  /// Times of reminders that will not ring; the plane skips them.
+  var silent: Set<Date> = []
+  var tint: Color = .white
+  var accent: Color = .blue
+  var timeSize: CGFloat = 17
+  var labelSize: CGFloat = 13
+  var gap: CGFloat = 4
+
+  /// Short forms of the built-in English reminder names, so they fit under the bar. Custom names are left as typed.
+  private func short(_ label: String) -> String {
+    ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Departure": "Depart",
+     "Arrival": "Arrive", "Wake Up (Overseas)": "Wake Up", "Hotel Checkout": "Checkout"][label] ?? label
+  }
+
+  var body: some View {
+    let next = nodes.firstIndex { $0.date > now && !silent.contains($0.date) }
+      ?? nodes.firstIndex { $0.date > now }
+      ?? max(0, nodes.count - 1)
+    // A long custom name wraps onto a second line, so leave room for it.
+    let wraps = nodes.contains { short($0.label).count > 10 && short($0.label).contains(" ") }
+    let r: CGFloat = 11
+    GeometryReader { geo in
+      let w = geo.size.width
+      let step = nodes.count > 1 ? (w - 2 * r) / CGFloat(nodes.count - 1) : 0
+      let x: (Int) -> CGFloat = { nodes.count > 1 ? r + CGFloat($0) * step : w / 2 }
+      let slot = nodes.count > 1 ? step : w
+      ZStack(alignment: .topLeading) {
+        Capsule().fill(accent.opacity(0.45)).frame(width: max(0, w - 2 * r), height: 2.5).offset(x: r, y: r - 1.25)
+        Capsule().fill(Color.blue).frame(width: max(0, x(next) - r), height: 2.5).offset(x: r, y: r - 1.25)
+        ForEach(Array(nodes.enumerated()), id: \.offset) { i, node in
+          // First and last labels hug the margins; the others sit centred under their dot.
+          let first = i == 0 && nodes.count > 1, last = i == nodes.count - 1 && nodes.count > 1
+          let width = first || last ? slot * 0.7 : slot - 6
+          let left = first ? 0 : (last ? w - width : x(i) - width / 2)
+          Circle().fill(tint).frame(width: 9, height: 9).offset(x: x(i) - 4.5, y: r - 4.5)
+          VStack(alignment: first ? .leading : (last ? .trailing : .center), spacing: 1) {
+            Text(node.time).font(.system(size: timeSize, weight: .bold)).monospacedDigit().lineLimit(1)
+            Text(short(node.label)).font(.system(size: labelSize, weight: .semibold)).lineLimit(wraps ? 2 : 1)
+              .multilineTextAlignment(first ? .leading : (last ? .trailing : .center))
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .minimumScaleFactor(0.6)
+          .foregroundStyle(i == next ? accent : tint)
+          .opacity(node.date < now ? 0.6 : 1)
+          .frame(width: width, alignment: first ? .leading : (last ? .trailing : .center))
+          .offset(x: left, y: 2 * r + gap)
+        }
+        if !nodes.isEmpty {
+          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            .frame(width: 2 * r, height: 2 * r).background(Color.blue, in: Circle()).overlay(Circle().stroke(accent, lineWidth: 1.5))
+            .offset(x: x(next) - r)
+        }
+      }
+    }
+    .frame(height: 2 * r + gap + (timeSize + labelSize * (wraps ? 2 : 1)) * 1.27)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(nodes.map { $0.time + " " + $0.label }.joined(separator: ", "))
   }
