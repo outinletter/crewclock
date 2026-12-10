@@ -698,7 +698,7 @@ final class AppStore {
         let report = settings.reportMinutes > 0 ? f.departure.addingTimeInterval(-Double(settings.reportMinutes) * 60) : nil
         return CrewBarNode.slots(
             reminders: flightAlarms(f).map { CrewBarNode(time: Fmt.time($0.time, zone: zone), label: L($0.label), date: $0.time) },
-            showUp: report.map { CrewBarNode(time: Fmt.time($0, zone: zone), label: L("Show-up"), date: $0) },
+            showUp: report.map { CrewBarNode(time: Fmt.time($0, zone: zone), label: L("Show-Up"), date: $0) },
             departure: CrewBarNode(time: Fmt.time(f.departure, zone: zone), label: L("Departure"), date: f.departure),
             now: now)
     }

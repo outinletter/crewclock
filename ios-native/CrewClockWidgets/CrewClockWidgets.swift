@@ -286,7 +286,7 @@ struct CrewProgressBar: View {
     let report = payload.reportAt.map { Date(timeIntervalSince1970: $0) }
     return CrewBarNode.slots(
       reminders: mine.map(node),
-      showUp: report.map { CrewBarNode(time: CrewSurfaceAlarm.format($0, zone: zone ?? payload.homeZone ?? "UTC", pattern: "HH:mm"), label: payload.tr("Show-up", "쇼업"), date: $0) },
+      showUp: report.map { CrewBarNode(time: CrewSurfaceAlarm.format($0, zone: zone ?? payload.homeZone ?? "UTC", pattern: "HH:mm"), label: payload.tr("Show-Up", "출두"), date: $0) },
       departure: departure.map { CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: $0) },
       now: now)
   }
