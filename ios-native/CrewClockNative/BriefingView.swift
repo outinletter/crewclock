@@ -3,7 +3,6 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppStore.self) private var store
     @Environment(ImportCoordinator.self) private var importer
-    @Environment(\.colorScheme) private var colorScheme
     @State private var newTask = ""
     @State private var editMode = EditMode.inactive
     @State private var editingReminder: AlarmRecord?
@@ -162,13 +161,8 @@ struct BriefingView: View {
         .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func cityPhoto(_ code: String) -> UIImage? {
-        Bundle.main.path(forResource: code.uppercased(), ofType: "jpg", inDirectory: "CityImages").flatMap { UIImage(contentsOfFile: $0) }
-    }
-
     private func hero(_ f: Flight) -> some View {
-        let photo = cityPhoto(f.to)
-        return VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 SectionLabel("\(f.number) · \(Fmt.badge(f.departure, zone: store.zone(f.from)))" + (store.settings.displayUTC ? " · UTC" : ""), color: .ccBlue)
                 Spacer()
@@ -223,19 +217,11 @@ struct BriefingView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            ZStack {
-                if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill().blur(radius: 4).scaleEffect(1.06)
-                    LinearGradient(colors: [.black.opacity(0.42), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                } else {
-                    LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .fontDesign(.monospaced)
-        .environment(\.colorScheme, photo == nil ? colorScheme : .dark)
     }
 
     @ViewBuilder

@@ -164,7 +164,6 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink { GlossaryView() } label: { Label("Terms and abbreviations", systemImage: "character.book.closed") }
-                    NavigationLink { PhotoCreditsView() } label: { Label("City photo credits", systemImage: "photo") }
                     Link(destination: URL(string: "https://outinletter.github.io/crewclock/privacy.html")!) {
                         Label("Privacy policy", systemImage: "arrow.up.right.square")
                     }
@@ -339,17 +338,5 @@ struct GlossaryView: View {
         }
         .navigationTitle("Terms and abbreviations")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct PhotoCreditsView: View {
-    private var text: String {
-        Bundle.main.url(forResource: "city_photo_credits", withExtension: "txt")
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-    }
-    var body: some View {
-        ScrollView { Text(text).font(.caption).textSelection(.enabled).padding() }
-            .navigationTitle("City photo credits")
-            .navigationBarTitleDisplayMode(.inline)
     }
 }
