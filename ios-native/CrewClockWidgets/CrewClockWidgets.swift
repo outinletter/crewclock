@@ -285,6 +285,11 @@ struct CrewProgressBar: View {
     if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
     return CrewBarNode.window(list, now: now)
   }
+  /// Short forms of the built-in English reminder names, so they fit under the bar. Custom names are left as typed.
+  private func short(_ label: String) -> String {
+    ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Boarding time": "Boarding", "Departure": "Depart",
+     "Arrival": "Arrive", "Wake Up (Overseas)": "Wake Up", "Hotel Checkout": "Checkout"][label] ?? label
+  }
   /// The node of the next reminder that will ring; departure (or the next listed time) when none is active.
   private func nextIndex(_ list: [CrewBarNode]) -> Int {
     let active = Set(payload.alarms.map(\.date))
@@ -294,6 +299,8 @@ struct CrewProgressBar: View {
   }
   var body: some View {
     let list = nodes, next = nextIndex(list)
+    // A long custom name wraps onto a second line, so leave room for it.
+    let wraps = list.contains { short($0.label).count > 10 && short($0.label).contains(" ") }
     GeometryReader { geo in
       let w = geo.size.width, r: CGFloat = 11
       let step = list.count > 1 ? (w - 2 * r) / CGFloat(list.count - 1) : 0
@@ -309,10 +316,12 @@ struct CrewProgressBar: View {
           let left = first ? 0 : (last ? w - width : x(i) - width / 2)
           Circle().fill(.white).frame(width: 9, height: 9).offset(x: x(i) - 4.5, y: r - 4.5)
           VStack(alignment: first ? .leading : (last ? .trailing : .center), spacing: 1) {
-            Text(node.time).font(.system(size: 17 * k, weight: .bold)).monospacedDigit()
-            Text(node.label).font(.system(size: 13 * k, weight: .semibold))
+            Text(node.time).font(.system(size: 17 * k, weight: .bold)).monospacedDigit().lineLimit(1)
+            Text(short(node.label)).font(.system(size: 13 * k, weight: .semibold)).lineLimit(wraps ? 2 : 1)
+              .multilineTextAlignment(first ? .leading : (last ? .trailing : .center))
+              .fixedSize(horizontal: false, vertical: true)
           }
-          .lineLimit(1).minimumScaleFactor(0.6)
+          .minimumScaleFactor(0.6)
           .foregroundStyle(i == next ? crewAccent : .white)
           .opacity(node.date < now ? 0.6 : 1)
           .frame(width: width, alignment: first ? .leading : (last ? .trailing : .center))
@@ -325,7 +334,7 @@ struct CrewProgressBar: View {
         }
       }
     }
-    .frame(height: 22 + 4 * k + 38 * k)
+    .frame(height: 22 + 4 * k + (wraps ? 54 : 38) * k)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(list.map { $0.time + " " + $0.label }.joined(separator: ", "))
   }
