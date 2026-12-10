@@ -508,6 +508,29 @@ final class AppStore {
         return sortedFlights.filter { ($0.arrival ?? .distantPast) > now }
     }
 
+    /// The large widget's data for one flight, so the app card is drawn exactly like the widget.
+    func cardPayload(_ f: Flight) -> CrewSurfacePayload {
+        let departureZone = shown(f.from)
+        let steps = flightAlarms(f).map { a in
+            (a.active, CrewSurfaceAlarm(id: a.id, label: L(a.label), at: a.time.timeIntervalSince1970,
+                                        zone: departureZone ?? homeZone, flightDeparture: f.departure.timeIntervalSince1970))
+        }
+        return CrewSurfacePayload(
+            updatedAt: Date().timeIntervalSince1970, alarms: steps.filter { $0.0 }.map { $0.1 },
+            pausedAlarms: steps.filter { !$0.0 }.map { $0.1 }, aircraft: IFlightModel.savedAircraft(for: f),
+            flight: flightLabel(f), flightNumber: f.number,
+            departureDate: Fmt.ymd(f.departure, zone: zone(f.from)),
+            departureAirport: f.from, arrivalAirport: f.to,
+            departureTime: Fmt.time(f.departure, zone: departureZone),
+            arrivalTime: f.arrival.map { Fmt.time($0, zone: shown(f.to)) },
+            allowed: true,
+            departureCity: AirportCoords.city(f.from), arrivalCity: AirportCoords.city(f.to),
+            departureAt: f.departure.timeIntervalSince1970, arrivalAt: f.arrival?.timeIntervalSince1970,
+            language: settings.language.rawValue, departureZone: departureZone,
+            arrivalZone: shown(f.to), homeZone: homeZone, homeCode: home,
+            reportAt: settings.reportMinutes > 0 ? f.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 : nil)
+    }
+
     /// Operating pilots from the iFlight crew cache: captains (P1/P2) and first officers (F1/F2).
     /// Rows "C\tP1 NAME\tP2 NAME" / "F\t..." (tab-separated) so the widget can align them in columns.
     func crewLines(_ f: Flight) -> [String]? {

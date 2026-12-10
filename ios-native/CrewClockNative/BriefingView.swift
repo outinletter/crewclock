@@ -162,65 +162,16 @@ struct BriefingView: View {
     }
 
     private func hero(_ f: Flight) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                SectionLabel("\(f.number) · \(Fmt.badge(f.departure, zone: store.zone(f.from)))" + (store.settings.displayUTC ? " · UTC" : ""), color: .ccBlue)
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text(countdown(to: f.departure, now: ctx.date))
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Color.ccBlue.opacity(0.15), in: Capsule())
-                        .foregroundStyle(Color.ccBlue)
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                CrewLargeFlightView(payload: store.cardPayload(f), now: ctx.date,
+                                    badge: countdown(to: f.departure, now: ctx.date) + (store.settings.displayUTC ? " · UTC" : ""))
             }
-            let baseDep = baseText(f.departure, f.from), baseArr = f.arrival.flatMap { baseText($0, f.to) }
-            let baseRow = baseDep != nil || baseArr != nil
-            VStack(spacing: 2) {
-                ZStack {
-                    HStack(alignment: .top) {
-                        airport(f.from, Fmt.time(f.departure, zone: store.shown(f.from)), .leading, note: store.suffix == "L" ? "LT" : "UTC")
-                        Spacer(minLength: 0)
-                        airport(f.to, f.arrival.map { Fmt.time($0, zone: store.shown(f.to)) } ?? "—", .trailing, note: store.suffix == "L" ? "LT" : "UTC")
-                    }
-                    VStack(spacing: 4) {
-                        HStack(alignment: .center, spacing: 6) {
-                            Image(systemName: "airplane").font(.title3).foregroundStyle(Color.ccBlue)
-                            if let type = IFlightModel.savedAircraft(for: f) {
-                                Text(type).font(.subheadline.weight(.bold).monospaced()).foregroundStyle(Color.ccBlue)
-                            }
-                        }
-                        if let arrival = f.arrival {
-                            let minutes = Int(arrival.timeIntervalSince(f.departure) / 60)
-                            Text(String(format: "%d:%02d", minutes / 60, minutes % 60))
-                                .monospacedDigit()
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk.opacity(0.75))
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                if baseRow {
-                    HStack {
-                        Text(baseDep ?? "").frame(maxWidth: .infinity, alignment: .leading)
-                        Text(baseArr ?? "").frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccInk.opacity(0.7))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                }
-            }
-            TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                CrewStepBar(nodes: store.barNodes(f, now: ctx.date), now: ctx.date, silent: store.silentTimes(f), tint: Color.ccInk, accent: Color.ccBlue)
-            }
+            .frame(height: 310)
+            .background { CrewSkyBackground(name: "WidgetSkySquare") }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             nextAlarmLine(f)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            LinearGradient(colors: [Color.ccBlue.opacity(0.34), .ccBlueSoft, .ccCard], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .fontDesign(.monospaced)
     }
 
     @ViewBuilder
@@ -243,30 +194,6 @@ struct BriefingView: View {
             Label("No upcoming alarm for this flight", systemImage: "alarm")
                 .font(.subheadline).foregroundStyle(Color.ccMuted)
         }
-    }
-
-    private func airport(_ code: String, _ time: String, _ align: HorizontalAlignment,
-                         note: String? = nil, base: String? = nil) -> some View {
-        VStack(alignment: align, spacing: 2) {
-            Text(code).font(.largeTitle.weight(.heavy)).minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Color.ccInk)
-            if let city = AirportCoords.city(code) { Text(city).font(.subheadline.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7).frame(height: 20) }
-            VStack(alignment: align, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(time).font(.title.weight(.heavy).monospacedDigit()).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(Color.ccBlue)
-                    if let note { Text(note).font(.footnote.weight(.bold)).foregroundStyle(Color.ccInk.opacity(0.7)) }
-                }
-            }
-        }
-    }
-
-    /// Base-airport time of a moment with a day offset against the airport's own date; nil when the airport is on base time.
-    private func baseText(_ date: Date, _ airport: String) -> String? {
-        let z = store.homeZone, local = store.zone(airport) ?? "UTC"
-        guard z != local else { return nil }
-        let localYMD = Fmt.ymd(date, zone: local), baseYMD = Fmt.ymd(date, zone: z)
-        let diff = Int(((Fmt.date(ymd: baseYMD) ?? .distantPast).timeIntervalSince(Fmt.date(ymd: localYMD) ?? .distantPast)) / 86400)
-        let offset = diff == 0 ? "" : (diff > 0 ? " (+\(diff))" : " (\(diff))")
-        return "\(store.home) \(Fmt.time(date, zone: z))\(offset)"
     }
 
     private func countdown(to d: Date, now: Date) -> String {
