@@ -9,7 +9,7 @@ struct SettingsView: View {
     @State private var editingDocument: DocumentItem?
 
     private var iflightStatus: String {
-        if let at = IFlightModel.loadCache().syncedAt { return "Last saved \(at.formatted(date: .abbreviated, time: .shortened))" }
+        if let at = IFlightModel.loadCache().syncedAt { return "Last saved \(at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Lang.displayLocale)))" }
         return "Sign in to download crew lists"
     }
 

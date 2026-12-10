@@ -150,7 +150,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
 
     private func note(_ text: String) {
-        log.insert("\(Date.now.formatted(date: .omitted, time: .standard)) \(text)", at: 0)
+        log.insert("\(Date.now.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(Lang.displayLocale))) \(text)", at: 0)
         if log.count > 50 { log.removeLast() }
     }
 
@@ -179,7 +179,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             for offset in offsets {
                 let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
                 let end = cal.date(byAdding: DateComponents(month: 1, day: -1), to: start)!
-                status = "Schedule \(start.formatted(.dateTime.month().year()))…"
+                status = "Schedule \(start.formatted(.dateTime.month().year().locale(Lang.displayLocale)))…"
                 let json = try await post("getMySchedule", [
                     "fromDate": Self.stamp(start, cal), "toDate": Self.stamp(end, cal),
                     "timeModeData": ["currentTimeMode": "UTC", "toTimeMode": "LOCAL"],
@@ -206,7 +206,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now)
             save()
             await onImport?(list)
-            let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated)) }.joined(separator: ", ")
+            let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
             status = "Saved \(names): \(flights.count) flights"
             note(status)
         } catch {
@@ -376,7 +376,7 @@ private struct IFlightStatusLine: View {
             else { Image(systemName: model.status.hasPrefix("Sync failed") ? "exclamationmark.triangle.fill" : "checkmark.icloud") }
             VStack(alignment: .leading, spacing: 1) {
                 if let at = model.cache.syncedAt {
-                    Text("Saved \(at.formatted(date: .abbreviated, time: .shortened)) · offline ready").font(.caption.weight(.semibold))
+                    Text("Saved \(at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Lang.displayLocale))) · offline ready").font(.caption.weight(.semibold))
                 }
                 if !model.status.isEmpty { Text(L(model.status)).font(.caption).lineLimit(2) }
             }
@@ -390,7 +390,7 @@ private struct IFlightStatusLine: View {
 private struct IFlightSyncBar: View {
     let model: IFlightModel
     private func syncButton(_ title: String, offset: Int) -> some View {
-        let month = (Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now).formatted(.dateTime.month(.abbreviated))
+        let month = (Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now).formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale))
         return Button { Task { await model.sync(months: [offset]) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle")
@@ -433,7 +433,7 @@ private struct IFlightCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
                 Spacer()
-                Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated)))
+                Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(Lang.displayLocale)))
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(Color.ccBlueSoft, in: Capsule())

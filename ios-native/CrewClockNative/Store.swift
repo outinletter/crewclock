@@ -514,7 +514,7 @@ final class AppStore {
         let crew = IFlightModel.savedCrew(for: f).filter { $0.workType == "FLY" }
         func names(_ prefix: String) -> [String] {
             crew.filter { $0.pic.hasPrefix(prefix) }.sorted { $0.pic < $1.pic }
-                .map { c in "\(c.pic) \(c.name)" + ((c.localName?.isEmpty == false) ? " (\(c.localName!))" : "") }
+                .map { c in "\(c.pic) \(c.name)" + (Lang.isKo && c.localName?.isEmpty == false ? " (\(c.localName!))" : "") }
         }
         var lines: [String] = []
         let captains = names("P"), officers = names("F")

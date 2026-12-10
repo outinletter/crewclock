@@ -58,7 +58,7 @@ struct CrewRow: View {
                 .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
                 .foregroundStyle(Color.ccBlue)
             (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-             + Text((crew.localName?.isEmpty == false) ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
+             + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)

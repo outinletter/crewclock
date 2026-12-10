@@ -275,6 +275,8 @@ struct AppError: LocalizedError {
 enum Lang {
     nonisolated(unsafe) static var code = "ko"
     static var isKo: Bool { code == "ko" }
+    /// For system date styles shown on screen, so they follow the app language, not the device language.
+    static var displayLocale: Locale { Locale(identifier: isKo ? "ko_KR" : "en_US") }
     static var locale: Locale { Locale(identifier: isKo ? "ko_KR" : "en_US_POSIX") }
     static let koBundle: Bundle? = Bundle.main.path(forResource: "ko", ofType: "lproj").flatMap { Bundle(path: $0) }
 }

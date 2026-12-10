@@ -34,7 +34,11 @@ struct CrewClockApp: App {
             .environment(importer)
             .preferredColorScheme(scheme)
             .environment(\.locale, Locale(identifier: store.settings.language.rawValue))
-            .onChange(of: store.settings.language, initial: true) { _, v in Lang.code = v.rawValue }
+            .onChange(of: store.settings.language, initial: true) { _, v in
+                Lang.code = v.rawValue
+                // Titles drawn by the system (navigation bars, tabs, dialogs) follow this from the next launch.
+                UserDefaults.standard.set([v.rawValue], forKey: "AppleLanguages")
+            }
             .task { await store.start() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await store.refresh() } }
