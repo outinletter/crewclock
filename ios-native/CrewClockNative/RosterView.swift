@@ -538,18 +538,13 @@ struct RosterMonthCard: View {
         return "\(dep)\n\(Fmt.time(a, zone: store.shown(f.to)))"
     }
 
-    /// Three or more departures in a day are shown as one duty: route, leg count, first departure and last arrival.
+    /// Three or more departures in a day are listed one row each: departure airport and time.
     private func isMultiLeg(_ flights: [Flight], _ arrivals: [Flight]) -> Bool { flights.count >= 3 && arrivals.isEmpty }
 
     /// Airport and time of the day's first event (departure, or arrival on a later date); layover days show the airport only.
     private func marker(_ flights: [Flight], _ arrivals: [Flight], _ duties: [Duty], _ layover: String?, detailed: Bool = false) -> (top: String, bottom: String?) {
         if flights.count == 2, arrivals.isEmpty, flights[0].from == flights[1].to, flights[0].to == flights[1].from {
             return ("\(flights[0].from)·\(flights[0].to)", span(flights[0], detailed))
-        }
-        if isMultiLeg(flights, arrivals), let first = flights.first, let last = flights.last {
-            let airports = Set(flights.flatMap { [$0.from, $0.to] })
-            let end = (last.arrival == nil ? "~" : "") + Fmt.time(store.estimatedEnd(last), zone: store.shown(last.to))
-            return (airports.count == 2 ? "\(first.from)·\(first.to)" : first.from, Fmt.time(first.departure, zone: store.shown(first.from)) + "\n" + end)
         }
         var events: [(Date, String, String)] = flights.map { ($0.departure, $0.from, Fmt.time($0.departure, zone: store.shown($0.from))) }
         events += arrivals.map { f in (store.estimatedEnd(f), f.to, (f.arrival == nil ? "~" : "") + Fmt.time(store.estimatedEnd(f), zone: store.shown(f.to))) }
@@ -589,17 +584,23 @@ struct RosterMonthCard: View {
             VStack(spacing: 0) {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.callout.weight(today || selected ? .bold : .regular).monospacedDigit())
-                let mark = marker(flights, arrivals, duties, layover, detailed: true)
-                Text(mark.top)
-                    .font(.caption2.weight(.semibold).monospaced()).lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(selected ? Color.white : (hasFlight ? Color.ccBlue : (layover != nil && duties.isEmpty ? Color.ccBlue.opacity(0.6) : (off || duties.isEmpty ? Color.ccMuted : Color.orange))))
                 if isMultiLeg(flights, arrivals) {
-                    Text(verbatim: "×\(flights.count)").font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(selected ? Color.white : Color.ccBlue)
-                }
-                if let bottom = mark.bottom {
-                    Text(bottom).font(.caption2.monospacedDigit()).lineSpacing(-1).lineLimit(2).minimumScaleFactor(0.5)
-                        .foregroundStyle(selected ? Color.white.opacity(0.9) : Color.ccMuted)
+                    ForEach(flights) { f in
+                        Text(verbatim: "\(f.from) \(Fmt.time(f.departure, zone: store.shown(f.from)))")
+                            .font(.caption2.weight(.semibold).monospaced()).lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(selected ? Color.white : Color.ccBlue)
+                            .padding(.horizontal, 1)
+                    }
+                    Color.clear.frame(height: 4)
+                } else {
+                    let mark = marker(flights, arrivals, duties, layover, detailed: true)
+                    Text(mark.top)
+                        .font(.caption2.weight(.semibold).monospaced()).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(selected ? Color.white : (hasFlight ? Color.ccBlue : (layover != nil && duties.isEmpty ? Color.ccBlue.opacity(0.6) : (off || duties.isEmpty ? Color.ccMuted : Color.orange))))
+                    if let bottom = mark.bottom {
+                        Text(bottom).font(.caption2.monospacedDigit()).lineSpacing(-1).lineLimit(2).minimumScaleFactor(0.5)
+                            .foregroundStyle(selected ? Color.white.opacity(0.9) : Color.ccMuted)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 62)
