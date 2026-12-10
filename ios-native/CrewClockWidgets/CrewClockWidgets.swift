@@ -23,7 +23,8 @@ struct CrewAlarmProvider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<CrewAlarmEntry>) -> Void) {
     let current = read()
     // Re-evaluate at every known alarm expiry, without pretending to reserve another alarm.
-    let dates = Set(current.payload.alarms.map(\.date)).filter { $0 > Date() }.sorted()
+    let moments = (current.payload.alarms + (current.payload.pausedAlarms ?? [])).map(\.date) + [current.payload.departureAt].compactMap { $0.map { Date(timeIntervalSince1970: $0) } }
+    let dates = Set(moments).filter { $0 > Date() }.sorted()
     let entries = [current] + dates.map { CrewAlarmEntry(date: $0.addingTimeInterval(1), payload: current.payload) }
     completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(900))))
   }
@@ -102,7 +103,9 @@ struct CrewSkyBackground: View {
   var body: some View {
     ZStack {
       Image(name).resizable().scaledToFill()
-      Color(red: 0.03, green: 0.10, blue: 0.22).opacity(0.5)
+      let navy = Color(red: 0.02, green: 0.07, blue: 0.17)
+      LinearGradient(stops: [.init(color: navy.opacity(0.45), location: 0), .init(color: navy.opacity(0.55), location: 0.5), .init(color: navy.opacity(0.85), location: 1)],
+                     startPoint: .top, endPoint: .bottom)
     }
   }
 }
@@ -224,7 +227,7 @@ struct CrewSmallFlightView: View {
   }
   private func end(_ code: String?, _ time: String?, _ side: HorizontalAlignment) -> some View {
     VStack(alignment: side, spacing: 0) {
-      Text(code ?? "—").font(.system(size: 26, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+      Text(code ?? "—").font(.system(size: 26, weight: .heavy, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.6)
       Text(time ?? "—").font(.system(size: 17, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
   }
@@ -257,7 +260,7 @@ struct CrewMediumFlightView: View {
   }
   private func end(_ code: String?, _ time: String?, _ side: HorizontalAlignment) -> some View {
     VStack(alignment: side, spacing: 0) {
-      Text(code ?? "—").font(.system(size: 36, weight: .heavy)).lineLimit(1)
+      Text(code ?? "—").font(.system(size: 36, weight: .heavy, design: .monospaced)).lineLimit(1)
       Text(time ?? "—").font(.system(size: 22, weight: .bold)).monospacedDigit().lineLimit(1)
     }
     .fixedSize()
@@ -282,55 +285,47 @@ struct CrewProgressBar: View {
     if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
     return CrewBarNode.window(list, now: now)
   }
-  /// Small English caption under a Korean label; none for custom labels or the English UI.
-  private func caption(_ label: String) -> String? {
-    guard payload.language != "en" else { return nil }
-    let table = ["근무 준비": "PREP", "공항 출발": "DEPARTURE", "탑승 시각": "BOARDING", "탑승 시작": "BOARDING", "출발": "DEPARTURE",
-                 "도착": "ARRIVAL", "기상": "WAKE UP", "기상 (해외)": "WAKE UP", "호텔 체크아웃": "CHECKOUT"]
-    return table[label]
-  }
-  private func progress(_ list: [CrewBarNode]) -> Double {
-    guard list.count > 1, now > list[0].date else { return 0 }
-    if now >= list[list.count - 1].date { return Double(list.count - 1) }
-    let i = list.lastIndex { $0.date <= now } ?? 0
-    let span = list[i + 1].date.timeIntervalSince(list[i].date)
-    return Double(i) + (span > 0 ? now.timeIntervalSince(list[i].date) / span : 0)
+  /// The node of the next reminder that will ring; departure (or the next listed time) when none is active.
+  private func nextIndex(_ list: [CrewBarNode]) -> Int {
+    let active = Set(payload.alarms.map(\.date))
+    return list.firstIndex { $0.date > now && active.contains($0.date) }
+      ?? list.firstIndex { $0.date > now }
+      ?? max(0, list.count - 1)
   }
   var body: some View {
-    let list = nodes, p = progress(list)
-    VStack(spacing: 3 * k) {
-      GeometryReader { geo in
-        let w = geo.size.width, count = Double(max(list.count, 1))
-        let x: (Double) -> CGFloat = { CGFloat(($0 + 0.5) / count) * w }
-        ZStack(alignment: .leading) {
-          Capsule().fill(crewAccent.opacity(0.65)).frame(width: max(0, x(count - 1) - x(0)), height: 2.5).offset(x: x(0))
-          Capsule().fill(Color.blue).frame(width: max(0, x(p) - x(0)), height: 2.5).offset(x: x(0))
-          ForEach(Array(list.enumerated()), id: \.offset) { i, _ in
-            Circle().fill(.white).frame(width: 9, height: 9).offset(x: x(Double(i)) - 4.5)
-          }
-          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-            .frame(width: 22, height: 22).background(Color.blue, in: Circle()).overlay(Circle().stroke(crewAccent, lineWidth: 1.5))
-            .offset(x: x(p) - 11)
-        }
-        .frame(height: geo.size.height)
-      }
-      .frame(height: 22)
-      HStack(alignment: .top, spacing: 0) {
+    let list = nodes, next = nextIndex(list)
+    GeometryReader { geo in
+      let w = geo.size.width, r: CGFloat = 11
+      let step = list.count > 1 ? (w - 2 * r) / CGFloat(list.count - 1) : 0
+      let x: (Int) -> CGFloat = { list.count > 1 ? r + CGFloat($0) * step : w / 2 }
+      let slot = list.count > 1 ? step : w
+      ZStack(alignment: .topLeading) {
+        Capsule().fill(crewAccent.opacity(0.65)).frame(width: max(0, w - 2 * r), height: 2.5).offset(x: r, y: r - 1.25)
+        Capsule().fill(Color.blue).frame(width: max(0, x(next) - r), height: 2.5).offset(x: r, y: r - 1.25)
         ForEach(Array(list.enumerated()), id: \.offset) { i, node in
-          VStack(spacing: 1) {
-            Text(node.time).font(.system(size: 16 * k, weight: .bold)).monospacedDigit()
-            Text(node.label).font(.system(size: 11 * k, weight: .semibold))
-            if let en = caption(node.label) { Text(en).font(.system(size: 8 * k, weight: .semibold)).tracking(0.8).foregroundStyle(crewAccent) }
+          // First and last labels hug the margins; the others sit centred under their dot.
+          let first = i == 0 && list.count > 1, last = i == list.count - 1 && list.count > 1
+          let width = first || last ? slot * 0.7 : slot - 6
+          let left = first ? 0 : (last ? w - width : x(i) - width / 2)
+          Circle().fill(.white).frame(width: 9, height: 9).offset(x: x(i) - 4.5, y: r - 4.5)
+          VStack(alignment: first ? .leading : (last ? .trailing : .center), spacing: 1) {
+            Text(node.time).font(.system(size: 17 * k, weight: .bold)).monospacedDigit()
+            Text(node.label).font(.system(size: 13 * k, weight: .semibold))
           }
           .lineLimit(1).minimumScaleFactor(0.6)
+          .foregroundStyle(i == next ? crewAccent : .white)
           .opacity(node.date < now ? 0.6 : 1)
-          .padding(.horizontal, 2)
-          .frame(maxWidth: .infinity)
-          .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(crewAccent.opacity(0.45)).frame(width: 1) } }
+          .frame(width: width, alignment: first ? .leading : (last ? .trailing : .center))
+          .offset(x: left, y: 2 * r + 4 * k)
+        }
+        if !list.isEmpty {
+          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            .frame(width: 2 * r, height: 2 * r).background(Color.blue, in: Circle()).overlay(Circle().stroke(crewAccent, lineWidth: 1.5))
+            .offset(x: x(next) - r)
         }
       }
-      .fixedSize(horizontal: false, vertical: true)
     }
+    .frame(height: 22 + 4 * k + 38 * k)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(list.map { $0.time + " " + $0.label }.joined(separator: ", "))
   }
@@ -361,17 +356,16 @@ struct CrewLargeFlightView: View {
 
   private func airport(_ code: String, _ city: String?, _ time: String?, _ side: HorizontalAlignment, _ k: CGFloat) -> some View {
     VStack(alignment: side, spacing: 0) {
-      Text(code).font(.system(size: 44 * k, weight: .heavy)).lineLimit(1)
+      Text(code).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).lineLimit(1)
       Text((city ?? " ").uppercased()).font(.system(size: 11 * k, weight: .semibold)).tracking(2).lineLimit(1).minimumScaleFactor(0.6)
         .padding(.trailing, side == .trailing ? -2 : 0)
       if payload.language != "en", let korean = crewKoreanCities[code] {
         Text(korean).font(.system(size: 12 * k, weight: .semibold)).lineLimit(1)
       }
       Text(time ?? "—").font(.system(size: 34 * k, weight: .bold)).monospacedDigit().lineLimit(1).padding(.top, 4 * k)
-      Rectangle().fill(crewAccent).frame(width: (side == .leading ? 40 : 96) * k, height: 1.5)
     }
     .minimumScaleFactor(0.6)
-    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
+    .frame(width: 102 * k, alignment: Alignment(horizontal: side, vertical: .center))
   }
 
   /// "P1 NAME" with the seat code tinted.
@@ -391,7 +385,7 @@ struct CrewLargeFlightView: View {
       Spacer(minLength: 0)
       HStack(alignment: .top, spacing: 6) {
         airport(from, payload.departureCity, payload.departureTime, .leading, k)
-        CrewRouteMark(payload: payload, k: k).frame(width: 76 * k).padding(.top, 14 * k)
+        CrewRouteMark(payload: payload, k: k).frame(maxWidth: .infinity).padding(.top, 14 * k)
         airport(to, payload.arrivalCity, payload.arrivalTime, .trailing, k)
       }
       let dep = baseTime(payload.departureAt, zone: payload.departureZone), arr = baseTime(payload.arrivalAt, zone: payload.arrivalZone)
@@ -412,10 +406,7 @@ struct CrewLargeFlightView: View {
           ForEach(crew, id: \.self) { line in
             let cells = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             HStack(spacing: 0) {
-              HStack(spacing: 6) {
-                Text(cells.first ?? "").foregroundStyle(crewAccent).frame(width: 12 * k, alignment: .leading)
-                crewName(cells.count > 1 ? cells[1] : "", k)
-              }
+              crewName(cells.count > 1 ? cells[1] : "", k)
               .padding(.trailing, 8)
               .frame(maxWidth: .infinity, alignment: .leading)
               crewName(cells.count > 2 ? cells[2] : "", k)
