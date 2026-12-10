@@ -284,7 +284,8 @@ final class AppStore {
             language: settings.language.rawValue,
             departureZone: next.flatMap { shown($0.from) },
             reportLine: next.flatMap(reportLine), restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
-            arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home)
+            arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home,
+            reportAt: settings.reportMinutes > 0 ? next.map { $0.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 } : nil)
         do {
             try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity)
             surfaceError = nil

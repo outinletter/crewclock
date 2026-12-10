@@ -23,7 +23,7 @@ struct CrewAlarmProvider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<CrewAlarmEntry>) -> Void) {
     let current = read()
     // Re-evaluate at every known alarm expiry, without pretending to reserve another alarm.
-    let moments = (current.payload.alarms + (current.payload.pausedAlarms ?? [])).map(\.date) + [current.payload.departureAt].compactMap { $0.map { Date(timeIntervalSince1970: $0) } }
+    let moments = (current.payload.alarms + (current.payload.pausedAlarms ?? [])).map(\.date) + [current.payload.reportAt, current.payload.departureAt].compactMap { $0.map { Date(timeIntervalSince1970: $0) } }
     let dates = Set(moments).filter { $0 > Date() }.sorted()
     let entries = [current] + dates.map { CrewAlarmEntry(date: $0.addingTimeInterval(1), payload: current.payload) }
     completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(900))))
@@ -280,20 +280,30 @@ struct CrewProgressBar: View {
               CrewBarNode(time: payload.arrivalTime ?? "—", label: payload.tr("Arrival", "도착"), date: arr)]
     }
     let zone = payload.departureZone
-    var list = (payload.alarms + (payload.pausedAlarms ?? [])).filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }.sorted { $0.at < $1.at }
+    // Four slots: two of the user's own reminders, show-up and departure. Boarding is left off the bar (its alarm still rings).
+    let mine = (payload.alarms + (payload.pausedAlarms ?? []))
+      .filter { a in a.flightDeparture != nil && (payload.departureAt == nil || abs((a.flightDeparture ?? 0) - (payload.departureAt ?? 0)) < 60) }
+      .filter { !$0.label.contains("탑승") && !$0.label.localizedCaseInsensitiveContains("boarding") }
+      .sorted { $0.at < $1.at }
+    let report = payload.reportAt.map { Date(timeIntervalSince1970: $0) }
+    let slots = report == nil ? 3 : 2
+    let ahead = mine.filter { $0.date > now }.prefix(slots)
+    let behind = mine.filter { $0.date <= now }.suffix(slots - ahead.count)
+    var list = (Array(behind) + Array(ahead))
       .map { CrewBarNode(time: CrewSurfaceAlarm.format($0.date, zone: zone ?? $0.zone, pattern: "HH:mm"), label: $0.label, date: $0.date) }
+    if let report { list.append(CrewBarNode(time: CrewSurfaceAlarm.format(report, zone: zone ?? payload.homeZone ?? "UTC", pattern: "HH:mm"), label: payload.tr("Show-up", "쇼업"), date: report)) }
     if let dep = departure { list.append(CrewBarNode(time: payload.departureTime ?? "—", label: payload.tr("Departure", "출발"), date: dep)) }
-    return CrewBarNode.window(list, now: now)
+    return list.sorted { $0.date < $1.date }
   }
   /// Short forms of the built-in English reminder names, so they fit under the bar. Custom names are left as typed.
   private func short(_ label: String) -> String {
     ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Boarding time": "Boarding", "Departure": "Depart",
      "Arrival": "Arrive", "Wake Up (Overseas)": "Wake Up", "Hotel Checkout": "Checkout"][label] ?? label
   }
-  /// The node of the next reminder that will ring; departure (or the next listed time) when none is active.
+  /// The next time ahead on the bar, skipping reminders that will not ring.
   private func nextIndex(_ list: [CrewBarNode]) -> Int {
-    let active = Set(payload.alarms.map(\.date))
-    return list.firstIndex { $0.date > now && active.contains($0.date) }
+    let silent = Set((payload.pausedAlarms ?? []).map(\.date))
+    return list.firstIndex { $0.date > now && !silent.contains($0.date) }
       ?? list.firstIndex { $0.date > now }
       ?? max(0, list.count - 1)
   }
