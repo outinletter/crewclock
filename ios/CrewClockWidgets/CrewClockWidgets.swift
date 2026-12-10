@@ -69,52 +69,85 @@ struct CrewNextAlarmView: View {
   private let accent = Color(red: 0.45, green: 0.72, blue: 1.0)
   @ViewBuilder var largeContent: some View {
     let p = entry.payload
+    let lineColor = accent.opacity(0.75)
     VStack(spacing: 0) {
-      HStack {
-        Text(p.flightNumber ?? p.flight).font(.system(size: 26, weight: .bold, design: .rounded))
+      // Header: flight number (bold) left, date right, thin divider below.
+      HStack(alignment: .firstTextBaseline) {
+        Text(p.flightNumber ?? p.flight).font(.system(size: 24, weight: .bold)).tracking(1)
         Spacer()
-        Text(shortDate).font(.system(size: 18, weight: .semibold)).monospacedDigit()
-      }
-      Rectangle().fill(accent.opacity(0.7)).frame(height: 1).padding(.vertical, 8)
+        Text(shortDate).font(.system(size: 18, weight: .medium)).tracking(1).monospacedDigit()
+      }.lineLimit(1).minimumScaleFactor(0.7)
+      Rectangle().fill(lineColor).frame(height: 1).padding(.top, 8).padding(.bottom, 10)
+
+      // Route: extra-bold airport codes, airplane between two thin horizontal lines.
+      HStack(alignment: .center, spacing: 6) {
+        Text(p.departureAirport ?? "—").font(.system(size: 46, weight: .heavy)).tracking(-1)
+        Rectangle().fill(lineColor).frame(height: 1).frame(maxWidth: .infinity)
+        Image(systemName: "airplane").font(.system(size: 22, weight: .semibold))
+        Rectangle().fill(lineColor).frame(height: 1).frame(maxWidth: .infinity)
+        Text(p.arrivalAirport ?? "—").font(.system(size: 46, weight: .heavy)).tracking(-1)
+      }.lineLimit(1).minimumScaleFactor(0.6)
+
+      // Times: large bold numerals with an accent underline (short on the left, full width on the right).
       HStack(alignment: .top) {
         VStack(alignment: .leading, spacing: 4) {
-          Text(p.departureAirport ?? "—").font(.system(size: 46, weight: .heavy)).minimumScaleFactor(0.6)
-          Text(p.departureTime ?? "—").font(.system(size: 34, weight: .bold)).monospacedDigit()
+          Text(p.departureTime ?? "—").font(.system(size: 36, weight: .bold)).monospacedDigit()
+          Rectangle().fill(accent).frame(width: 46, height: 2)
         }
-        Spacer()
-        Image(systemName: "airplane").font(.system(size: 22, weight: .semibold)).padding(.top, 14)
         Spacer()
         VStack(alignment: .trailing, spacing: 4) {
-          Text(p.arrivalAirport ?? "—").font(.system(size: 46, weight: .heavy)).minimumScaleFactor(0.6)
-          Text(p.arrivalTime ?? "—").font(.system(size: 34, weight: .bold)).monospacedDigit()
+          Text(p.arrivalTime ?? "—").font(.system(size: 36, weight: .bold)).monospacedDigit()
+          Rectangle().fill(accent).frame(width: 96, height: 2)
         }
-      }.lineLimit(1)
-      Spacer(minLength: 8)
+      }.lineLimit(1).padding(.top, 2)
+
+      Spacer(minLength: 10)
+
       if timeline.isEmpty {
         Text(p.allowed ? "No upcoming reservation" : "Open CrewClock to check alarms").font(.subheadline)
       } else {
-        ZStack(alignment: .leading) {
-          Capsule().fill(accent.opacity(0.55)).frame(height: 3)
-          HStack { ForEach(timeline.indices, id: \.self) { i in
-            if i == 0 { Image(systemName: "airplane.circle.fill").font(.system(size: 26)).foregroundStyle(Color.blue, .white) }
-            else { Circle().fill(.white).frame(width: 10, height: 10) }
-            if i < timeline.count - 1 { Spacer() }
-          } }
-        }
-        HStack(alignment: .top, spacing: 0) {
-          ForEach(timeline) { a in
+        // Timeline: gradient line, blue airplane badge on the first stop, white dots on the rest.
+        ZStack {
+          Capsule()
+            .fill(LinearGradient(colors: [accent, accent.opacity(0.45)], startPoint: .leading, endPoint: .trailing))
+            .frame(height: 3)
+          HStack(spacing: 0) {
+            ForEach(timeline.indices, id: \.self) { i in
+              Group {
+                if i == 0 {
+                  ZStack {
+                    Circle().fill(Color(red: 0.16, green: 0.60, blue: 0.96))
+                    Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5)
+                    Image(systemName: "airplane").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                  }.frame(width: 28, height: 28)
+                } else {
+                  Circle().fill(.white).frame(width: 11, height: 11)
+                }
+              }.frame(maxWidth: .infinity)
+            }
+          }
+        }.frame(height: 28)
+
+        // Stops: bold time, label, with thin vertical dividers between columns.
+        HStack(alignment: .center, spacing: 0) {
+          ForEach(timeline.indices, id: \.self) { i in
+            if i > 0 { Rectangle().fill(lineColor).frame(width: 1, height: 38) }
             VStack(spacing: 3) {
-              Text(a.clockText).font(.system(size: 19, weight: .bold)).monospacedDigit()
-              Text(a.label).font(.system(size: 12, weight: .medium)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.6)
+              Text(timeline[i].clockText).font(.system(size: 20, weight: .bold)).monospacedDigit()
+              Text(timeline[i].label).font(.system(size: 12, weight: .medium)).tracking(0.8)
+                .foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.6)
             }.frame(maxWidth: .infinity)
           }
         }.padding(.top, 8)
       }
     }
     .foregroundStyle(.white)
-    .padding(16)
-    .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black.opacity(0.28)))
-    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 1))
+    .padding(18)
+    .background(
+      RoundedRectangle(cornerRadius: 28, style: .continuous)
+        .fill(LinearGradient(colors: [Color(red: 0.04, green: 0.15, blue: 0.30).opacity(0.82), Color(red: 0.03, green: 0.10, blue: 0.22).opacity(0.78)], startPoint: .top, endPoint: .bottom))
+    )
+    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(accent.opacity(0.55), lineWidth: 1))
   }
   @ViewBuilder var content: some View {
     if family == .systemLarge {
