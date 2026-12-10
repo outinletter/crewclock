@@ -357,11 +357,9 @@ struct CrewLargeFlightView: View {
   private func airport(_ code: String, _ city: String?, _ time: String?, _ side: HorizontalAlignment, _ k: CGFloat) -> some View {
     VStack(alignment: side, spacing: 0) {
       Text(code).font(.system(size: 46 * k, weight: .heavy, design: .monospaced)).lineLimit(1)
-      Text((city ?? " ").uppercased()).font(.system(size: 11 * k, weight: .semibold)).tracking(2).lineLimit(1).minimumScaleFactor(0.6)
-        .padding(.trailing, side == .trailing ? -2 : 0)
-      if payload.language != "en", let korean = crewKoreanCities[code] {
-        Text(korean).font(.system(size: 12 * k, weight: .semibold)).lineLimit(1)
-      }
+      // One city line: Korean, or the English name in the English UI and for airports without a Korean name.
+      Text((payload.language != "en" ? crewKoreanCities[code] : nil) ?? city ?? " ")
+        .font(.system(size: 16 * k, weight: .semibold)).lineLimit(1)
       Text(time ?? "—").font(.system(size: 34 * k, weight: .bold)).monospacedDigit().lineLimit(1).padding(.top, 4 * k)
     }
     .minimumScaleFactor(0.6)
