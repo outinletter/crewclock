@@ -61,8 +61,10 @@ struct CrewNextAlarmView: View {
       }
     } else {
       VStack(alignment: .leading, spacing: 5) {
-        Label("CrewClock", systemImage: "alarm.fill").font(.caption).foregroundStyle(.blue)
+        Label("CREWCLOCK", systemImage: "alarm.fill").font(.system(size: 11, weight: .semibold)).tracking(2)
+          .foregroundStyle(Color(red: 0.36, green: 0.66, blue: 1.0))
           .frame(maxWidth: .infinity, alignment: family == .systemSmall ? .leading : .center)
+        Rectangle().fill(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.8)).frame(height: 1)
         if entry.payload.allowed, let next = primary {
           if family == .systemSmall {
             Text("\(shortDate) · \(entry.payload.flightNumber ?? entry.payload.flight)")
@@ -71,12 +73,16 @@ struct CrewNextAlarmView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.5)
               .allowsTightening(true)
-            Text(next.label).font(.caption).lineLimit(1)
-            Text(next.clockText).font(.title3.bold()).monospacedDigit()
+            Spacer(minLength: 0)
+            Rectangle().fill(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.8)).frame(height: 1)
+            Text(next.label.uppercased()).font(.system(size: 10, weight: .medium)).tracking(1.5)
+              .foregroundStyle(Color(red: 0.36, green: 0.66, blue: 1.0)).lineLimit(1)
+            Text(next.clockText).font(.system(size: 28, weight: .heavy)).monospacedDigit()
           } else {
             VStack(alignment: .center, spacing: 5) {
               Text("\(shortDate) · \(flightDetail)")
-                .font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
+                .font(.system(size: 18, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
+              Rectangle().fill(Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.8)).frame(height: 1)
               HStack(spacing: 4) {
                 Text("\(next.label) · \(next.clockText) · -")
                 CrewRemainingTime(date: next.date)
@@ -90,8 +96,15 @@ struct CrewNextAlarmView: View {
     }
   }
   var body: some View {
-    content.foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
-      .widgetURL(URL(string: "crewclock://briefing")).containerBackground(.background, for: .widget)
+    content.foregroundStyle(Color.white).frame(maxWidth: .infinity, alignment: .leading)
+      .widgetURL(URL(string: "crewclock://briefing")).containerBackground(for: .widget) {
+        if family == .accessoryRectangular { Color.clear } else {
+          ZStack {
+            Image(family == .systemMedium ? "WidgetBgWide" : "WidgetBgSquare").resizable().scaledToFill()
+            Color.black.opacity(0.25)
+          }
+        }
+      }
   }
 
 }
@@ -99,7 +112,7 @@ struct CrewNextAlarmWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "CrewNextAlarm", provider: CrewAlarmProvider()) { CrewNextAlarmView(entry: $0) }
       .configurationDisplayName("Next CrewClock alarm").description("The next confirmed alarm and its time zone.")
-      .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+      .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
   }
 }
 struct CrewNextAlarmActivity: Widget {
