@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 import ActivityKit
+import UIKit
 
 struct CrewRemainingTime: View {
   let date: Date
@@ -8,6 +9,21 @@ struct CrewRemainingTime: View {
     let end = max(Date(), date)
     Text(timerInterval: Date()...end, countsDown: true, showsHours: true)
       .frame(width: 76).monospacedDigit()
+  }
+}
+
+// Large-widget background: bundled airplane photo ("WidgetFlightBackground" in Assets.xcassets),
+// with a sunrise-sky gradient fallback when the image is not bundled yet.
+struct CrewLargeBackground: View {
+  var body: some View {
+    ZStack {
+      if UIImage(named: "WidgetFlightBackground") != nil {
+        Image("WidgetFlightBackground").resizable().scaledToFill()
+      } else {
+        LinearGradient(colors: [Color(red: 0.03, green: 0.09, blue: 0.25), Color(red: 0.16, green: 0.33, blue: 0.64), Color(red: 0.95, green: 0.62, blue: 0.38)], startPoint: .top, endPoint: .bottom)
+      }
+      LinearGradient(colors: [Color.black.opacity(0.18), Color.black.opacity(0.42)], startPoint: .top, endPoint: .bottom)
+    }
   }
 }
 
@@ -47,8 +63,63 @@ struct CrewNextAlarmView: View {
     let arr = entry.payload.arrivalTime ?? "—"
     return "\(dep) \(from) → \(to) \(arr)"
   }
+  var timeline: [CrewSurfaceAlarm] {
+    Array(entry.payload.alarms.filter { $0.date > entry.date }.sorted { $0.at < $1.at }.prefix(4))
+  }
+  private let accent = Color(red: 0.45, green: 0.72, blue: 1.0)
+  @ViewBuilder var largeContent: some View {
+    let p = entry.payload
+    VStack(spacing: 0) {
+      HStack {
+        Text(p.flightNumber ?? p.flight).font(.system(size: 26, weight: .bold, design: .rounded))
+        Spacer()
+        Text(shortDate).font(.system(size: 18, weight: .semibold)).monospacedDigit()
+      }
+      Rectangle().fill(accent.opacity(0.7)).frame(height: 1).padding(.vertical, 8)
+      HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(p.departureAirport ?? "—").font(.system(size: 46, weight: .heavy)).minimumScaleFactor(0.6)
+          Text(p.departureTime ?? "—").font(.system(size: 34, weight: .bold)).monospacedDigit()
+        }
+        Spacer()
+        Image(systemName: "airplane").font(.system(size: 22, weight: .semibold)).padding(.top, 14)
+        Spacer()
+        VStack(alignment: .trailing, spacing: 4) {
+          Text(p.arrivalAirport ?? "—").font(.system(size: 46, weight: .heavy)).minimumScaleFactor(0.6)
+          Text(p.arrivalTime ?? "—").font(.system(size: 34, weight: .bold)).monospacedDigit()
+        }
+      }.lineLimit(1)
+      Spacer(minLength: 8)
+      if timeline.isEmpty {
+        Text(p.allowed ? "No upcoming reservation" : "Open CrewClock to check alarms").font(.subheadline)
+      } else {
+        ZStack(alignment: .leading) {
+          Capsule().fill(accent.opacity(0.55)).frame(height: 3)
+          HStack { ForEach(timeline.indices, id: \.self) { i in
+            if i == 0 { Image(systemName: "airplane.circle.fill").font(.system(size: 26)).foregroundStyle(Color.blue, .white) }
+            else { Circle().fill(.white).frame(width: 10, height: 10) }
+            if i < timeline.count - 1 { Spacer() }
+          } }
+        }
+        HStack(alignment: .top, spacing: 0) {
+          ForEach(timeline) { a in
+            VStack(spacing: 3) {
+              Text(a.clockText).font(.system(size: 19, weight: .bold)).monospacedDigit()
+              Text(a.label).font(.system(size: 12, weight: .medium)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.6)
+            }.frame(maxWidth: .infinity)
+          }
+        }.padding(.top, 8)
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(16)
+    .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black.opacity(0.28)))
+    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 1))
+  }
   @ViewBuilder var content: some View {
-    if family == .accessoryRectangular {
+    if family == .systemLarge {
+      largeContent
+    } else if family == .accessoryRectangular {
       HStack(spacing: 8) {
         Image(systemName: "alarm.fill").foregroundStyle(.blue)
         VStack(alignment: .leading, spacing: 1) {
@@ -91,7 +162,10 @@ struct CrewNextAlarmView: View {
   }
   var body: some View {
     content.foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
-      .widgetURL(URL(string: "crewclock://briefing")).containerBackground(.background, for: .widget)
+      .widgetURL(URL(string: "crewclock://briefing"))
+      .containerBackground(for: .widget) {
+        if family == .systemLarge { CrewLargeBackground() } else { Rectangle().fill(.background) }
+      }
   }
 
 }
@@ -99,7 +173,7 @@ struct CrewNextAlarmWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "CrewNextAlarm", provider: CrewAlarmProvider()) { CrewNextAlarmView(entry: $0) }
       .configurationDisplayName("Next CrewClock alarm").description("The next confirmed alarm and its time zone.")
-      .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+      .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
   }
 }
 struct CrewNextAlarmActivity: Widget {
