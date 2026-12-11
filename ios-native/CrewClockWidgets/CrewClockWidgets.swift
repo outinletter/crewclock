@@ -290,10 +290,10 @@ struct CrewFlightLiveView: View {
           .layoutPriority(1)
       }
       .lineLimit(1).minimumScaleFactor(0.7)
-      // One text, so the label stays right against the countdown at the right edge.
+      // One text, so the label and the countdown are centred together.
       Text("\(Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)))  \(countdown.font(.system(size: 22, weight: .bold)).monospacedDigit())")
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: .infinity, alignment: .trailing)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, alignment: .center)
         .lineLimit(1).minimumScaleFactor(0.6)
       TimelineView(.periodic(from: .now, by: 60)) { ctx in
         CrewStepBar(nodes: nodes(now: ctx.date), now: ctx.date, silent: Set(state.silent ?? []),
