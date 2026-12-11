@@ -300,12 +300,8 @@ struct CrewRow: View {
              + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
                 .lineLimit(2).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
-                // "FLY" says nothing new, so only other duty types are named.
-                if !crew.workType.isEmpty && crew.workType != "FLY" { Text(crew.workType).font(.caption2).foregroundStyle(Color.ccMuted) }
-            }
-            .fixedSize()
+            Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
+                .fixedSize()
             Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: timesWidth, alignment: .trailing)
