@@ -375,7 +375,6 @@ struct IFlightView: View {
                 Picker("", selection: $mode) {
                     Text("Sign in").tag(0)
                     Text("Flights (\(model.cache.duties.filter(\.isFlight).count))").tag(1)
-                    Text(L("Crew")).tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 20)
@@ -398,45 +397,36 @@ struct IFlightView: View {
                     .padding(.horizontal, 12).frame(minHeight: 44)
                     .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.horizontal, 20).padding(.bottom, 4)
-                    if mode == 2 {
-                        CrewStatsList(duties: model.cache.duties, search: search)
-                    } else {
-                    List {
-                        Section {
-                            IFlightStatusLine(model: model).cardRow()
+                    // A plain scroll view: list rows jumped and flickered when a crew line unfolded.
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            IFlightStatusLine(model: model)
                             if flights.isEmpty {
                                 Card { Text(model.cache.syncedAt == nil ? "Sign in once to download this month and next month." : "No flights").foregroundStyle(Color.ccMuted) }
-                                    .cardRow()
                             }
-                        }
-                        let own = CrewHistory.ownID(model.cache.duties)
-                        let history = Dictionary(CrewHistory.people(model.cache.duties).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                        // Upcoming and past flights sit under their own headings.
-                        ForEach([false, true], id: \.self) { past in
-                            let group = flights.filter { IFlightView.isPast($0) == past }
-                            if !group.isEmpty {
-                                Section {
+                            let own = CrewHistory.ownID(model.cache.duties)
+                            let history = Dictionary(CrewHistory.people(model.cache.duties).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                            // Upcoming and past flights sit under their own headings.
+                            ForEach([false, true], id: \.self) { past in
+                                let group = flights.filter { IFlightView.isPast($0) == past }
+                                if !group.isEmpty {
+                                    Text("\(L(past ? "Past flights" : "Upcoming flights")) \(group.count)")
+                                        .font(.headline).foregroundStyle(past ? Color.ccMuted : Color.ccBlue)
+                                        .padding(.leading, 16).padding(.top, 8)
+                                        .accessibilityAddTraits(.isHeader)
                                     ForEach(group) { d in
                                         IFlightCard(duty: d, ownID: own, history: history, foldable: past,
                                                     searching: !search.trimmingCharacters(in: .whitespaces).isEmpty)
                                             .opacity(past ? 0.75 : 1)
-                                            .cardRow()
                                     }
-                                } header: {
-                                    Text("\(L(past ? "Past flights" : "Upcoming flights")) \(group.count)")
-                                        .font(.headline).foregroundStyle(past ? Color.ccMuted : Color.ccBlue)
-                                        .textCase(nil)
-                                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                                 }
                             }
-                        }
-                        Section {
                             Button(role: .destructive) { confirmingErase = true } label: {
                                 Label("Delete saved iFlight data and sign out", systemImage: "trash")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.bordered)
-                            .cardRow()
+                            .padding(.top, 8)
                             if !model.log.isEmpty {
                                 Card {
                                     VStack(alignment: .leading, spacing: 6) {
@@ -444,15 +434,12 @@ struct IFlightView: View {
                                         ForEach(model.log, id: \.self) { Text($0).font(.caption.monospaced()).foregroundStyle(Color.ccMuted) }
                                     }
                                 }
-                                .cardRow()
                             }
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
                     }
-                    .listStyle(.insetGrouped)
-                    .listSectionSpacing(14)
-                    .contentMargins(.top, 4, for: .scrollContent)
-                    .scrollContentBackground(.hidden)
-                    }
+                    .scrollDismissesKeyboard(.interactively)
                 }
             }
             .screenBackground()
@@ -594,7 +581,7 @@ private struct IFlightCard: View {
     @ViewBuilder private var header: some View {
         if foldable && !searching {
             Button { withoutRowAnimation { expanded.toggle() } } label: { summary.contentShape(Rectangle()) }
-                .buttonStyle(.borderless)
+                .buttonStyle(CrewRowButtonStyle())
                 .accessibilityHint(L(expanded ? "Hide crew" : "Show crew"))
         } else {
             summary
