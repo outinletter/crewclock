@@ -128,7 +128,7 @@ struct CrewRow: View {
     /// The flight this list belongs to, so it is not offered as the "next" one.
     var currentID: String? = nil
     @Binding var openID: String?
-    /// One-line form for the iFlight list: ID next to the name, history on the right.
+    /// Form for the iFlight list: ID next to the name, history under it.
     var compact = false
     @State private var showingAll = false
 
@@ -204,10 +204,13 @@ struct CrewRow: View {
     private var compactRow: some View {
         HStack(spacing: 10) {
             badge
-            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-             + Text("  \(crew.crewId)").font(.caption.monospacedDigit()).foregroundColor(Color.ccMuted))
-                .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            if let note { Text(note).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted).fixedSize() }
+            VStack(alignment: .leading, spacing: 2) {
+                (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+                 + Text("  \(crew.crewId)").font(.subheadline.monospacedDigit()).foregroundColor(Color.ccMuted))
+                    .lineLimit(2)
+                if let note { Text(note).font(.caption.monospacedDigit()).foregroundStyle(Color.ccBlue) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             chevron
         }
         .frame(minHeight: 44)

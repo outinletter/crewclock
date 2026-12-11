@@ -426,6 +426,7 @@ struct IFlightView: View {
                                     Text("\(L(past ? "Past flights" : "Upcoming flights")) \(group.count)")
                                         .font(.headline).foregroundStyle(past ? Color.ccMuted : Color.ccBlue)
                                         .textCase(nil)
+                                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                                 }
                             }
                         }
@@ -571,7 +572,7 @@ private struct IFlightCard: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             if showsCrew {
-                Divider()
+                rule
                 if duty.crew.isEmpty {
                     Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
                 } else {
@@ -581,9 +582,14 @@ private struct IFlightCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, showsCrew ? 8 : 16)
+        // Same corner as the app's other cards; a smaller one gets cut by the list section's rounding.
+        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+
+    private var rule: some View { Rectangle().fill(Color.ccMuted.opacity(0.15)).frame(height: 1) }
 
     @ViewBuilder private var header: some View {
         if foldable && !searching {
@@ -628,7 +634,7 @@ private struct IFlightCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let title { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted) }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
-                    if i > 0 { Rectangle().fill(Color.ccMuted.opacity(0.2)).frame(height: 1) }
+                    if i > 0 { rule.padding(.leading, 50) }
                     CrewRow(crew: c, person: history[c.crewId], currentID: duty.id, openID: $openCrew, compact: true)
                 }
             }
