@@ -30,12 +30,48 @@ struct IFlightDuty: Codable, Hashable, Identifiable {
     let legId: Int
     let allocationId: Int
     var crew: [IFlightCrew] = []
+    /// Portal day of the arrival half, for a flight the portal listed as two entries.
+    var arrivalDay: Date? = nil
     var isFlight: Bool { itemType == "FLT" }
+}
+
+extension IFlightDuty {
+    /// "ICN 22:41 - YVR 15:57" as (from, departure time, to, arrival time); either time may be missing.
+    var legTimes: (from: String, departs: String?, to: String, arrives: String?)? {
+        let pattern = #"([A-Z]{3})\s+(?:(\d{1,2}:\d{2}))?\s*-\s*([A-Z]{3})(?:\s+(\d{1,2}:\d{2}))?"#
+        guard let rx = try? NSRegularExpression(pattern: pattern),
+              let m = rx.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func group(_ i: Int) -> String? { Range(m.range(at: i), in: text).map { String(text[$0]) } }
+        guard let from = group(1), let to = group(3) else { return nil }
+        return (from, group(2), to, group(4))
+    }
+
+    /// A flight crossing midnight comes as a departure-only and an arrival-only entry with the same leg: join them.
+    static func joiningSplitLegs(_ list: [IFlightDuty]) -> [IFlightDuty] {
+        var out: [IFlightDuty] = []
+        var index: [String: Int] = [:]
+        for duty in list.sorted(by: { $0.day < $1.day }) {
+            let key = duty.isFlight ? "\(duty.legId)|\(duty.code)" : "\(duty.id)|\(duty.day.timeIntervalSince1970)"
+            guard let i = index[key] else { index[key] = out.count; out.append(duty); continue }
+            guard duty.isFlight, let a = out[i].legTimes, let b = duty.legTimes else { continue }
+            let departure = a.departs != nil ? out[i] : duty
+            guard let departs = a.departs ?? b.departs, let arrives = a.arrives ?? b.arrives else { continue }
+            var joined = IFlightDuty(day: departure.day, code: departure.code, itemType: departure.itemType,
+                                     text: "\(a.from) \(departs) - \(a.to) \(arrives)", departure: departure.departure, arrival: departure.arrival,
+                                     reportTime: departure.reportTime, pairingCode: departure.pairingCode, route: departure.route,
+                                     aircraft: departure.aircraft, workType: departure.workType, legId: departure.legId, allocationId: departure.allocationId)
+            joined.arrivalDay = max(out[i].day, duty.day)
+            out[i] = joined
+        }
+        return out
+    }
 }
 
 struct IFlightCache: Codable {
     var duties: [IFlightDuty] = []
     var syncedAt: Date?
+    /// Finished months ("yyyy-MM", Seoul) already downloaded with crew; they are final and not requested again.
+    var pastMonths: [String]? = nil
 }
 
 @MainActor @Observable
@@ -165,7 +201,30 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         return try JSONSerialization.jsonObject(with: Data(result.dropFirst(4).utf8))
     }
 
-    /// offsets: 0 = this month, 1 = next month. Replaces only those months in the saved cache.
+    private static var seoul: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return c
+    }
+
+    private static func monthKey(_ date: Date) -> String {
+        let c = seoul.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
+    }
+
+    /// Offset (-1, -2, ...) and first day of the latest finished month not downloaded yet.
+    var nextPastMonth: (offset: Int, start: Date) {
+        let cal = Self.seoul
+        let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
+        var offset = -1
+        while true {
+            let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
+            if !(cache.pastMonths ?? []).contains(Self.monthKey(start)) { return (offset, start) }
+            offset -= 1
+        }
+    }
+
+    /// offsets: 0 = this month, 1 = next month, negative = past months. Replaces only those months in the saved cache.
     func sync(months offsets: [Int]) async {
         guard !syncing else { return }
         guard headers["_token_"] != nil else { status = "Sign in first"; return }
@@ -187,27 +246,38 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                     "previousPeriodSelector": false, "nextPeriodSelector": false, "sltMode": true,
                 ])
                 ranges.append(start...end)
-                for duty in Self.parseSchedule(json, cal) where duties[duty.id] == nil && (start...end).contains(duty.day) { duties[duty.id] = duty }
+                let month = start...end
+                for duty in IFlightDuty.joiningSplitLegs(Self.parseSchedule(json, cal))
+                where duties[duty.id] == nil && (month.contains(duty.day) || duty.arrivalDay.map(month.contains) == true) { duties[duty.id] = duty }
             }
             var list = duties.values.sorted { $0.day < $1.day }
+            let old = Dictionary(cache.duties.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let today = cal.startOfDay(for: .now)
             let flights = list.indices.filter { list[$0].isFlight }
+            var failed = 0
             for (n, i) in flights.enumerated() {
+                // A past flight's crew is final: keep what is saved instead of asking the portal again.
+                if list[i].day < today, let saved = old[list[i].id]?.crew, !saved.isEmpty { list[i].crew = saved; continue }
                 status = "Crew \(n + 1)/\(flights.count) \(list[i].code)"
                 if let json = try? await post("getCrewListAndCrewContact", ["flightLegInfoId": list[i].legId, "crewAllocationId": list[i].allocationId]) {
                     list[i].crew = Self.parseCrew(json)
+                } else {
+                    failed += 1
                 }
             }
             // Keep crew already saved: past flights often return no crew (or vanish) on a later sync.
-            let old = Dictionary(cache.duties.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             for i in list.indices where list[i].crew.isEmpty { if let c = old[list[i].id]?.crew, !c.isEmpty { list[i].crew = c } }
             let kept = cache.duties.filter { d in
                 !list.contains { $0.id == d.id } && (!ranges.contains { $0.contains(d.day) } || (d.day < .now && !d.crew.isEmpty))
             }
-            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now)
+            // Months that are over and came through completely are not downloaded again.
+            var pastMonths = Set(cache.pastMonths ?? [])
+            if failed == 0 { for r in ranges where r.upperBound < today { pastMonths.insert(Self.monthKey(r.lowerBound)) } }
+            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted())
             save()
             await onImport?(list)
             let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
-            status = "Saved \(names): \(flights.count) flights"
+            status = "Saved \(names): \(flights.count) flights" + (failed == 0 ? "" : " · crew missing \(failed)")
             note(status)
         } catch {
             status = "Sync failed: \(error.localizedDescription)"
@@ -394,7 +464,7 @@ private struct IFlightSyncBar: View {
         return Button { Task { await model.sync(months: [offset]) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle")
-                Text(title).fontWeight(.semibold)
+                Text(L(title)).fontWeight(.semibold)
                 Text(month).foregroundStyle(.secondary)
             }
             .font(.subheadline)
@@ -416,6 +486,19 @@ private struct IFlightSyncBar: View {
                 syncButton("This Month", offset: 0)
                 syncButton("Next Month", offset: 1)
             }
+            .disabled(model.syncing)
+            let past = model.nextPastMonth
+            Button { Task { await model.sync(months: [past.offset]) } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.arrow.circlepath")
+                    Text(L("Previous Month")).fontWeight(.semibold)
+                    Text(past.start.formatted(.dateTime.year().month(.abbreviated).locale(Lang.displayLocale))).foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
             .disabled(model.syncing)
         }
         .padding(.horizontal)

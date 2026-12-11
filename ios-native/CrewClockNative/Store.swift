@@ -347,10 +347,11 @@ final class AppStore {
                 if shift != 0 || old.arrival != f.arrival {
                     alarms.removeAll { $0.kind == .rest && $0.flightID == old.id }
                 }
-                if !had { alarms += buildFlightAlarms(f) }
+                if !had && f.departure > Date() { alarms += buildFlightAlarms(f) }
             } else {
                 flights.append(f)
-                alarms += buildFlightAlarms(f)
+                // Imported history gets no reminders.
+                if f.departure > Date() { alarms += buildFlightAlarms(f) }
             }
         }
         try await commit(request: true)
