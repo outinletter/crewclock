@@ -252,6 +252,15 @@ struct CrewFlightLiveView: View {
       .locale(Locale(identifier: ko ? "ko_KR" : "en_US")).calendar(calendar)
   }
 
+  /// Time left to the next reminder; its clock time once it has passed.
+  private var countdown: Text {
+    state.date > Date()
+      ? Text(TimeDataSource<Date>.currentDate,
+             format: SystemFormatStyle.DateOffset(to: state.date, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never)
+               .locale(Locale(identifier: ko ? "ko_KR" : "en_US")))
+      : Text(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
+  }
+
   private func nodes(now: Date) -> [CrewBarNode] {
     func node(_ label: String, _ date: Date) -> CrewBarNode {
       CrewBarNode(time: CrewSurfaceAlarm.format(date, zone: state.zone, pattern: "HH:mm"), label: label, date: date)
@@ -281,28 +290,18 @@ struct CrewFlightLiveView: View {
           .layoutPriority(1)
       }
       .lineLimit(1).minimumScaleFactor(0.7)
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)).opacity(0.85)
-          .layoutPriority(1)
-        Group {
-          if state.date > Date() {
-            Text(TimeDataSource<Date>.currentDate,
-                 format: SystemFormatStyle.DateOffset(to: state.date, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never)
-                   .locale(Locale(identifier: ko ? "ko_KR" : "en_US")))
-          } else {
-            Text(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
-          }
-        }
-        .font(.system(size: 22, weight: .bold)).monospacedDigit().multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.locale, Locale(identifier: ko ? "ko_KR" : "en_US"))
-      }
-      .lineLimit(1).minimumScaleFactor(0.6)
+      // One text, so the label stays right against the countdown at the right edge.
+      Text("\(Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)))  \(countdown.font(.system(size: 22, weight: .bold)).monospacedDigit())")
+        .multilineTextAlignment(.trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .lineLimit(1).minimumScaleFactor(0.6)
       TimelineView(.periodic(from: .now, by: 60)) { ctx in
         CrewStepBar(nodes: nodes(now: ctx.date), now: ctx.date, silent: Set(state.silent ?? []),
                     tint: Color.primary, accent: crewAccent, timeSize: 15, labelSize: 12, gap: 3)
       }
     }
+    // Time-driven texts follow the view's locale, not the format's: without this they use the phone's language.
+    .environment(\.locale, Locale(identifier: ko ? "ko_KR" : "en_US"))
   }
 }
 
