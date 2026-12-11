@@ -77,7 +77,14 @@
 "New preparation item" = "새 준비 항목";
 "New timer" = "새 타이머";
 "Next Month" = "다음 달";
-"Previous Month" = "지난 달";
+"Earlier month" = "이전 달";
+"Import schedule" = "일정 가져오기";
+"Schedule %@…" = "%@ 일정 받는 중…";
+"Crew %d/%d %@" = "편조 %d/%d %@";
+"Saved %@: %d flights" = "%@ 저장 완료 · 비행 %d편";
+" · crew missing %d" = " · 편조 누락 %d편";
+"Sync failed: %@" = "동기화 실패: %@";
+"Sign in first" = "먼저 로그인하세요";
 "Next day" = "다음 날";
 "No crew list saved" = "저장된 편조 목록 없음";
 "No flight alarms on this day" = "이 날은 비행 알람이 없습니다";

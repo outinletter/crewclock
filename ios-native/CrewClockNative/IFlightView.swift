@@ -80,6 +80,9 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     var log: [String] = []
     var status = ""
     var syncing = false
+    var failed = false
+    /// Month offset being downloaded, so its button shows the progress.
+    var activeOffset: Int?
     /// Called after each successful sync with the fetched duties so the app roster can follow the portal.
     @ObservationIgnored var onImport: (([IFlightDuty]) async -> Void)?
     @ObservationIgnored private var headers: [String: String] = [:]
@@ -228,7 +231,8 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     func sync(months offsets: [Int]) async {
         guard !syncing else { return }
         guard headers["_token_"] != nil else { status = "Sign in first"; return }
-        syncing = true; defer { syncing = false }
+        syncing = true; failed = false; activeOffset = offsets.first
+        defer { syncing = false; activeOffset = nil }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Asia/Seoul")!
         let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
@@ -238,7 +242,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             for offset in offsets {
                 let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
                 let end = cal.date(byAdding: DateComponents(month: 1, day: -1), to: start)!
-                status = "Schedule \(start.formatted(.dateTime.month().year().locale(Lang.displayLocale)))…"
+                status = LF("Schedule %@…", start.formatted(.dateTime.month().year().locale(Lang.displayLocale)))
                 let json = try await post("getMySchedule", [
                     "fromDate": Self.stamp(start, cal), "toDate": Self.stamp(end, cal),
                     "timeModeData": ["currentTimeMode": "UTC", "toTimeMode": "LOCAL"],
@@ -254,15 +258,15 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             let old = Dictionary(cache.duties.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let today = cal.startOfDay(for: .now)
             let flights = list.indices.filter { list[$0].isFlight }
-            var failed = 0
+            var missing = 0
             for (n, i) in flights.enumerated() {
                 // A past flight's crew is final: keep what is saved instead of asking the portal again.
                 if list[i].day < today, let saved = old[list[i].id]?.crew, !saved.isEmpty { list[i].crew = saved; continue }
-                status = "Crew \(n + 1)/\(flights.count) \(list[i].code)"
+                status = LF("Crew %d/%d %@", n + 1, flights.count, list[i].code)
                 if let json = try? await post("getCrewListAndCrewContact", ["flightLegInfoId": list[i].legId, "crewAllocationId": list[i].allocationId]) {
                     list[i].crew = Self.parseCrew(json)
                 } else {
-                    failed += 1
+                    missing += 1
                 }
             }
             // Keep crew already saved: past flights often return no crew (or vanish) on a later sync.
@@ -272,15 +276,16 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             }
             // Months that are over and came through completely are not downloaded again.
             var pastMonths = Set(cache.pastMonths ?? [])
-            if failed == 0 { for r in ranges where r.upperBound < today { pastMonths.insert(Self.monthKey(r.lowerBound)) } }
+            if missing == 0 { for r in ranges where r.upperBound < today { pastMonths.insert(Self.monthKey(r.lowerBound)) } }
             cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted())
             save()
             await onImport?(list)
             let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
-            status = "Saved \(names): \(flights.count) flights" + (failed == 0 ? "" : " · crew missing \(failed)")
+            status = LF("Saved %@: %d flights", names, flights.count) + (missing == 0 ? "" : LF(" · crew missing %d", missing))
             note(status)
         } catch {
-            status = "Sync failed: \(error.localizedDescription)"
+            failed = true
+            status = LF("Sync failed: %@", error.localizedDescription)
             note(status)
         }
     }
@@ -443,7 +448,7 @@ private struct IFlightStatusLine: View {
     var body: some View {
         HStack(spacing: 8) {
             if model.syncing { ProgressView().controlSize(.small) }
-            else { Image(systemName: model.status.hasPrefix("Sync failed") ? "exclamationmark.triangle.fill" : "checkmark.icloud") }
+            else { Image(systemName: model.failed ? "exclamationmark.triangle.fill" : "checkmark.icloud") }
             VStack(alignment: .leading, spacing: 1) {
                 if let at = model.cache.syncedAt {
                     Text("Saved \(at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Lang.displayLocale))) · offline ready").font(.caption.weight(.semibold))
@@ -452,57 +457,52 @@ private struct IFlightStatusLine: View {
             }
             Spacer()
         }
-        .foregroundStyle(model.status.hasPrefix("Sync failed") ? Color.orange : Color.ccMuted)
+        .foregroundStyle(model.failed ? Color.orange : Color.ccMuted)
         .padding(.horizontal, 4)
     }
 }
 
 private struct IFlightSyncBar: View {
     let model: IFlightModel
-    private func syncButton(_ title: String, offset: Int) -> some View {
-        let month = (Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now).formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale))
-        return Button { Task { await model.sync(months: [offset]) } } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle")
-                Text(L(title)).fontWeight(.semibold)
-                Text(month).foregroundStyle(.secondary)
+
+    private func month(_ offset: Int) -> Date { Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now }
+
+    private func button(_ title: String, offset: Int, date: Date, active: Bool) -> some View {
+        Button { Task { await model.sync(months: [offset]) } } label: {
+            VStack(spacing: 2) {
+                HStack(spacing: 4) {
+                    if active { ProgressView().controlSize(.mini) }
+                    Text(L(title)).font(.subheadline.weight(.semibold))
+                }
+                Text(date.formatted(.dateTime.year().month(.abbreviated).locale(Lang.displayLocale))).font(.caption)
             }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .disabled(model.syncing)
     }
+
     var body: some View {
-        VStack(spacing: 8) {
-            if !model.status.isEmpty || model.syncing {
-                HStack(spacing: 6) {
-                    if model.syncing { ProgressView().controlSize(.small) }
-                    Text(L(model.status)).font(.caption).lineLimit(1)
-                }
-                .foregroundStyle(model.status.hasPrefix("Sync failed") ? Color.orange : Color.ccMuted)
+        VStack(alignment: .leading, spacing: 6) {
+            if !model.status.isEmpty {
+                Text(L(model.status)).font(.caption).lineLimit(2)
+                    .foregroundStyle(model.failed ? Color.orange : Color.ccMuted)
+                    .frame(maxWidth: .infinity)
             }
-            HStack(spacing: 10) {
-                syncButton("This Month", offset: 0)
-                syncButton("Next Month", offset: 1)
+            Text(L("Import schedule")).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+            HStack(spacing: 8) {
+                let past = model.nextPastMonth
+                button("Earlier month", offset: past.offset, date: past.start, active: (model.activeOffset ?? 0) < 0)
+                    .buttonStyle(.bordered)
+                button("This Month", offset: 0, date: month(0), active: model.activeOffset == 0)
+                    .buttonStyle(.borderedProminent)
+                button("Next Month", offset: 1, date: month(1), active: model.activeOffset == 1)
+                    .buttonStyle(.bordered)
             }
-            .disabled(model.syncing)
-            let past = model.nextPastMonth
-            Button { Task { await model.sync(months: [past.offset]) } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "clock.arrow.circlepath")
-                    Text(L("Previous Month")).fontWeight(.semibold)
-                    Text(past.start.formatted(.dateTime.year().month(.abbreviated).locale(Lang.displayLocale))).foregroundStyle(.secondary)
-                }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .disabled(model.syncing)
         }
         .padding(.horizontal)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .background(.bar)
     }
 }
