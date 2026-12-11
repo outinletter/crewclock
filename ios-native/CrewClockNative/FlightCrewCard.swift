@@ -41,16 +41,28 @@ struct CrewPerson: Identifiable {
 
     /// Position by flights flown together (1 = most), 0 for someone not flown with yet.
     var place = 0
-    /// Flights flown together in the calendar year of `now`.
-    func flownThisYear(_ now: Date = .now) -> Int {
+    /// Trips flown together in the calendar year of `now`.
+    func tripsThisYear(_ now: Date = .now) -> Int {
         let year = CrewHistory.calendar.component(.year, from: now)
-        return flown.filter { CrewHistory.calendar.component(.year, from: $0.day) == year }.count
+        return trips.filter { CrewHistory.calendar.component(.year, from: $0[0].day) == year }.count
     }
 
-    /// Flights already flown together before the one being looked at.
-    func flownBefore(_ current: IFlightDuty?) -> Int {
-        guard let current else { return flown.count }
-        return flown.filter { $0.id != current.id && CrewHistory.isBefore($0, current) }.count
+    /// Flown flights grouped by trip (a round trip counts once), newest trip first; legs in flying order.
+    var trips: [[IFlightDuty]] {
+        var order: [String] = [], legs: [String: [IFlightDuty]] = [:]
+        for d in flown {
+            let key = CrewHistory.tripKey(d)
+            if legs[key] == nil { order.append(key) }
+            legs[key, default: []].insert(d, at: 0)
+        }
+        return order.compactMap { legs[$0] }
+    }
+
+    /// Earlier trips flown together, not counting the trip being looked at.
+    func tripsBefore(_ current: IFlightDuty?) -> Int {
+        guard let current else { return trips.count }
+        let own = CrewHistory.tripKey(current)
+        return trips.filter { CrewHistory.tripKey($0[0]) != own && CrewHistory.isBefore($0[0], current) }.count
     }
 
     /// The first of them later than the flight being looked at (or the soonest, with none given).
@@ -66,6 +78,9 @@ enum CrewHistory {
         c.timeZone = TimeZone(identifier: "Asia/Seoul")!
         return c
     }
+
+    /// Outbound and return share the portal's pairing code.
+    static func tripKey(_ d: IFlightDuty) -> String { d.pairingCode.isEmpty ? d.id : d.pairingCode }
 
     /// Order of two flights: by day, then departure time for legs on the same day.
     static func isBefore(_ a: IFlightDuty, _ b: IFlightDuty) -> Bool {
@@ -85,7 +100,7 @@ enum CrewHistory {
         return top.key
     }
 
-    /// Colleagues ordered by flights flown together.
+    /// Colleagues ordered by trips flown together.
     static func people(_ duties: [IFlightDuty], now: Date = .now) -> [CrewPerson] {
         let own = ownID(duties)
         let today = calendar.startOfDay(for: now)
@@ -101,12 +116,28 @@ enum CrewHistory {
             }
         }
         var sorted = out.values.sorted { a, b in
-            if a.flown.count != b.flown.count { return a.flown.count > b.flown.count }
+            let m = a.trips.count, n = b.trips.count
+            if m != n { return m > n }
             let x = a.flown.first?.day ?? .distantPast, y = b.flown.first?.day ?? .distantPast
             return x != y ? x > y : a.name < b.name
         }
         for i in sorted.indices where !sorted[i].flown.isEmpty { sorted[i].place = i + 1 }
         return sorted
+    }
+
+    /// "KE031·032" for the legs of one trip.
+    static func tripCodes(_ legs: [IFlightDuty]) -> String {
+        let codes = legs.map { $0.code.replacingOccurrences(of: " ", with: "") }
+        guard let first = codes.first else { return "" }
+        let airline = String(first.prefix(2))
+        return ([first] + codes.dropFirst().map { $0.hasPrefix(airline) ? String($0.dropFirst(2)) : $0 }).joined(separator: "·")
+    }
+
+    /// The pairing's route, e.g. "ICN-DFW-ICN".
+    static func tripRoute(_ legs: [IFlightDuty]) -> String {
+        if let route = legs.first?.route, !route.isEmpty { return route }
+        let stations = legs.compactMap(\.legTimes)
+        return ((stations.first.map { [$0.from] } ?? []) + stations.map(\.to)).joined(separator: "-")
     }
 
     /// "11/20", with the year for other years.
@@ -169,17 +200,16 @@ struct CrewRow: View {
     /// The flight this list belongs to: "next together" means after this one.
     var current: IFlightDuty? = nil
     @Binding var openID: String?
-    /// Form for the iFlight list: ID next to the name, history under it.
-    var compact = false
     @State private var showingAll = false
+    @ScaledMetric(relativeTo: .subheadline) private var timesWidth = 44.0
 
     private var next: IFlightDuty? { person?.next(after: current) }
     private var expandable: Bool { person.map { !$0.flown.isEmpty } == true || next != nil }
     private var isOpen: Bool { expandable && openID == crew.id }
-    /// " (3×)" after the ID when this person was flown with before; nothing otherwise.
+    /// "(3×)" when this person was flown with before; empty otherwise (the column stays, so IDs line up).
     private var times: String {
-        let n = person?.flownBefore(current) ?? 0
-        return n > 0 ? " " + LF("(%d×)", n) : ""
+        let n = person?.tripsBefore(current) ?? 0
+        return n > 0 ? LF("(%d×)", n) : ""
     }
 
     var body: some View {
@@ -198,33 +228,30 @@ struct CrewRow: View {
         .sensoryFeedback(.selection, trigger: isOpen)
     }
 
-    @ViewBuilder private var line: some View {
-        if compact { compactRow } else { row }
-    }
-
     private var history: some View {
-        let flown = person?.flown ?? []
+        let trips = person?.trips ?? []
         return VStack(alignment: .leading, spacing: 6) {
-            if let person, !flown.isEmpty {
+            if let person, !trips.isEmpty {
                 HStack(alignment: .top, spacing: 0) {
-                    stat(L("Together"), LF("%d flights", flown.count))
-                    stat(L("This year"), LF("%d flights", person.flownThisYear()))
+                    stat(L("Together"), LF("%d×", trips.count))
+                    stat(L("This year"), LF("%d×", person.tripsThisYear()))
                     stat(L("Place"), LF("#%d", person.place))
                     if !person.rank.isEmpty { stat(L("Rank"), person.rank) }
                 }
                 .padding(.bottom, 4)
             }
-            ForEach(showingAll ? flown : Array(flown.prefix(3))) { d in
+            ForEach(showingAll ? trips : Array(trips.prefix(3)), id: \.first?.id) { legs in
                 HStack(spacing: 10) {
-                    Text(CrewHistory.shortDay(d.day)).monospacedDigit().frame(width: 64, alignment: .leading)
-                    Text(d.code).fontWeight(.semibold)
+                    Text(CrewHistory.shortDay(legs[0].day)).monospacedDigit().frame(width: 52, alignment: .leading)
+                    Text(CrewHistory.tripCodes(legs)).fontWeight(.semibold)
                     Spacer(minLength: 4)
-                    if let leg = d.legTimes { Text("\(leg.from) → \(leg.to)").monospaced() }
+                    Text(CrewHistory.tripRoute(legs)).monospaced()
                 }
+                .lineLimit(1).minimumScaleFactor(0.7)
             }
-            if flown.count > 3 && !showingAll {
+            if trips.count > 3 && !showingAll {
                 Button { withoutRowAnimation { showingAll = true } } label: {
-                    Text(LF("View all %d", flown.count)).fontWeight(.semibold)
+                    Text(LF("View all %d", trips.count)).fontWeight(.semibold)
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
@@ -265,32 +292,23 @@ struct CrewRow: View {
             .accessibilityHidden(true)
     }
 
-    private var compactRow: some View {
-        HStack(spacing: 10) {
-            badge
-            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-             + Text("  \(crew.crewId)").font(.subheadline.monospacedDigit()).foregroundColor(Color.ccMuted)
-             + Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color.ccBlue))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            chevron
-        }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-
-    private var row: some View {
-        HStack(spacing: 10) {
+    /// Columns: position, name, employee ID, times flown together, fold-out arrow.
+    private var line: some View {
+        HStack(spacing: 8) {
             badge
             (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
              + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            // "FLY" says nothing new, so only other duty types are named.
-            (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
-             + Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color.ccBlue)
-             + Text(crew.workType.isEmpty || crew.workType == "FLY" ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
-                .fixedSize()
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
+                // "FLY" says nothing new, so only other duty types are named.
+                if !crew.workType.isEmpty && crew.workType != "FLY" { Text(crew.workType).font(.caption2).foregroundStyle(Color.ccMuted) }
+            }
+            .fixedSize()
+            Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(width: timesWidth, alignment: .trailing)
             chevron
         }
         .frame(minHeight: 44)

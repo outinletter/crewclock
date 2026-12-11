@@ -340,7 +340,6 @@
 "Delete and sign out" = "삭제 및 로그아웃";
 "Removes the saved schedule and crew lists and signs you out of the portal. Flights already in your roster stay." = "저장된 일정과 편조 목록을 지우고 포털에서 로그아웃합니다. 이미 로스터에 있는 비행은 그대로 남습니다.";
 "Saved iFlight data deleted" = "저장된 iFlight 데이터를 삭제했습니다";
-"%d flights" = "%d편";
 "Next together" = "다음 비행";
 "Rank" = "직급";
 "Crew history" = "승무원 기록";
@@ -354,3 +353,4 @@
 "Place" = "순위";
 "#%d" = "%d위";
 "(%d×)" = "(%d회)";
+"%d×" = "%d회";
