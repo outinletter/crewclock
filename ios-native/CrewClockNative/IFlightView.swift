@@ -571,7 +571,7 @@ private struct IFlightCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.top, 16)
-        .padding(.bottom, showsCrew ? 8 : 16)
+        .padding(.bottom, showsCrew ? 12 : 16)
         // Same corner as the app's other cards; a smaller one gets cut by the list section's rounding.
         .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
@@ -619,9 +619,17 @@ private struct IFlightCard: View {
     @ViewBuilder private func crewGroup(_ title: LocalizedStringKey?, _ list: [IFlightCrew]) -> some View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                if let title { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted) }
+                if let title {
+                    HStack(spacing: 8) {
+                        Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+                        rule
+                    }
+                    .padding(.top, 8).padding(.bottom, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
-                    if i > 0 { rule.padding(.leading, 50) }
+                    if i > 0 { rule }
                     CrewRow(crew: c, person: history[c.crewId], current: duty, openID: $openCrew)
                 }
             }

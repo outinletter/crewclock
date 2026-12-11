@@ -201,15 +201,14 @@ struct CrewRow: View {
     var current: IFlightDuty? = nil
     @Binding var openID: String?
     @State private var showingAll = false
-    @ScaledMetric(relativeTo: .subheadline) private var timesWidth = 44.0
 
     private var next: IFlightDuty? { person?.next(after: current) }
     private var expandable: Bool { person.map { !$0.flown.isEmpty } == true || next != nil }
     private var isOpen: Bool { expandable && openID == crew.id }
-    /// "(3×)" when this person was flown with before; empty otherwise (the column stays, so IDs line up).
+    /// "(3×)" after the name when this person was flown with before; empty otherwise.
     private var times: String {
         let n = person?.tripsBefore(current) ?? 0
-        return n > 0 ? LF("(%d×)", n) : ""
+        return n > 0 ? "  " + LF("(%d×)", n) : ""
     }
 
     var body: some View {
@@ -280,9 +279,11 @@ struct CrewRow: View {
         Text(crew.pic.isEmpty ? crew.rank : crew.pic)
             .font(.caption.weight(.bold).monospaced())
             .frame(width: 40, height: 24)
-            .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
-            .foregroundStyle(Color.ccBlue)
+            .background(operating ? Color.ccBlueSoft : Color.ccMuted.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(operating ? Color.ccBlue : Color.ccMuted)
     }
+
+    private var operating: Bool { crew.workType.isEmpty || crew.workType == "FLY" }
 
     private var chevron: some View {
         Image(systemName: isOpen ? "chevron.up" : "chevron.down")
@@ -292,19 +293,17 @@ struct CrewRow: View {
             .accessibilityHidden(true)
     }
 
-    /// Columns: position, name, employee ID, times flown together, fold-out arrow.
+    /// Position, name with the times flown together, employee ID at the right edge, fold-out arrow.
     private var line: some View {
         HStack(spacing: 8) {
             badge
             (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-             + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
+             + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted)
+             + Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color.ccBlue))
                 .lineLimit(2).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundStyle(Color.ccMuted)
                 .fixedSize()
-            Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccBlue)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: timesWidth, alignment: .trailing)
             chevron
         }
         .frame(minHeight: 44)
