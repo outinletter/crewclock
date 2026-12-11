@@ -159,7 +159,6 @@
 "Flights (%lld)" = "비행 (%lld)";
 "Operating crew" = "운항 편조";
 "Positioning" = "Deadheading";
-"Report %@" = "보고 %@";
 "FLIGHTS" = "비행";
 "AIRPORTS" = "공항";
 "KM" = "km";
@@ -350,5 +349,7 @@
 "All ranks" = "전체 직급";
 "%d crew" = "승무원 %d명";
 "No crew records" = "승무원 기록이 없습니다";
-"First time together" = "처음";
 "Crew history" = "승무원 기록";
+"Show-Up %@" = "출두 %@";
+"Show crew" = "편조 보기";
+"Hide crew" = "편조 접기";

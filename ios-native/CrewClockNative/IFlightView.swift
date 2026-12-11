@@ -408,7 +408,14 @@ struct IFlightView: View {
                                 Card { Text(model.cache.syncedAt == nil ? "Sign in once to download this month and next month." : "No flights").foregroundStyle(Color.ccMuted) }
                                     .cardRow()
                             }
-                            ForEach(flights) { IFlightCard(duty: $0).opacity(IFlightView.isPast($0) ? 0.45 : 1).cardRow() }
+                            let own = CrewHistory.ownID(model.cache.duties)
+                            let history = Dictionary(CrewHistory.people(model.cache.duties).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                            ForEach(flights) { d in
+                                IFlightCard(duty: d, ownID: own, history: history, foldable: IFlightView.isPast(d),
+                                            searching: !search.trimmingCharacters(in: .whitespaces).isEmpty)
+                                    .opacity(IFlightView.isPast(d) ? 0.75 : 1)
+                                    .cardRow()
+                            }
                             Button(role: .destructive) { confirmingErase = true } label: {
                                 Label("Delete saved iFlight data and sign out", systemImage: "trash")
                                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -514,53 +521,100 @@ private struct IFlightSyncBar: View {
 
 private struct IFlightCard: View {
     let duty: IFlightDuty
-    private var operating: [IFlightCrew] { duty.crew.filter { $0.workType == "FLY" } }
-    private var others: [IFlightCrew] { duty.crew.filter { $0.workType != "FLY" } }
+    /// The user's own crew ID, left out of the list.
+    let ownID: String?
+    let history: [String: CrewPerson]
+    /// Past flights keep their crew folded until tapped (or while searching).
+    let foldable: Bool
+    let searching: Bool
+    @State private var expanded = false
+    @Environment(AppStore.self) private var store
+
+    private var me: IFlightCrew? { duty.crew.first { $0.crewId == ownID } }
+    private var showsCrew: Bool { !foldable || expanded || searching }
+
+    private func crew(operating: Bool) -> [IFlightCrew] {
+        func order(_ c: IFlightCrew) -> String { c.pic.hasPrefix("P") ? "0" + c.pic : c.pic.hasPrefix("F") ? "1" + c.pic : "2" }
+        return duty.crew.filter { ($0.workType == "FLY") == operating && $0.crewId != ownID }
+            .enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element)
+    }
+
+    private var routeText: String {
+        guard let leg = duty.legTimes else { return duty.text }
+        let from = [leg.from, leg.departs].compactMap { $0 }.joined(separator: " ")
+        let to = [leg.to, leg.arrives].compactMap { $0 }.joined(separator: " ")
+        let days = store.arrivalDayOffset(duty)
+        return "\(from) → \(to)" + (days == 0 ? "" : days > 0 ? " +\(days)" : " \(days)")
+    }
+
+    private var details: String {
+        [duty.reportTime.isEmpty ? "" : LF("Show-Up %@", duty.reportTime), duty.aircraft, duty.route]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(duty.code).font(.title2.weight(.bold)).foregroundStyle(Color.ccInk)
-                Spacer()
-                Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(Lang.displayLocale)))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Color.ccBlueSoft, in: Capsule())
-            }
-            if !duty.text.isEmpty {
-                Text(duty.text).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Color.ccInk)
-            }
-            HStack(spacing: 8) {
-                if !duty.reportTime.isEmpty { chip("Report \(duty.reportTime)", "clock") }
-                if !duty.aircraft.isEmpty { chip(LocalizedStringKey(duty.aircraft), "airplane") }
-                if !duty.route.isEmpty { chip(LocalizedStringKey(duty.route), "point.topleft.down.to.point.bottomright.curvepath") }
-            }
-            if duty.crew.isEmpty {
-                Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
-            } else {
-                crewGroup("Operating crew", operating)
-                crewGroup("Positioning", others)
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if showsCrew {
+                Divider()
+                if duty.crew.isEmpty {
+                    Text("No crew list saved").font(.subheadline).foregroundStyle(Color.ccMuted)
+                } else {
+                    crewGroup(nil, crew(operating: true))
+                    crewGroup("Positioning", crew(operating: false))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Color.ccBlueSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func chip(_ text: LocalizedStringKey, _ icon: String) -> some View {
-        Label(text, systemImage: icon).font(.caption.weight(.medium)).foregroundStyle(Color.ccInk.opacity(0.8))
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Color.ccBlueSoft.opacity(0.7), in: Capsule())
+    @ViewBuilder private var header: some View {
+        if foldable && !searching {
+            Button { withAnimation { expanded.toggle() } } label: { summary.contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
+                .accessibilityHint(L(expanded ? "Hide crew" : "Show crew"))
+        } else {
+            summary
+        }
     }
 
-    @ViewBuilder private func crewGroup(_ title: LocalizedStringKey, _ list: [IFlightCrew]) -> some View {
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(duty.code).font(.title3.weight(.bold)).foregroundStyle(Color.ccInk)
+                if let me {
+                    Text(me.workType != "FLY" ? L("Positioning") : me.pic.isEmpty ? me.rank : me.pic)
+                        .font(.caption.weight(.bold).monospaced()).foregroundStyle(Color.ccBlue)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
+                }
+                Spacer()
+                Text(duty.day.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(Lang.displayLocale)))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccBlue)
+                if foldable && !searching {
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+                }
+            }
+            if !duty.text.isEmpty {
+                Text(routeText).font(.headline.monospacedDigit()).foregroundStyle(Color.ccInk)
+            }
+            if !details.isEmpty {
+                Text(details).font(.caption.weight(.medium)).foregroundStyle(Color.ccMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func crewGroup(_ title: LocalizedStringKey?, _ list: [IFlightCrew]) -> some View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted).textCase(.uppercase)
-                    .padding(.bottom, 4)
+                if let title { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted) }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
-                    if i > 0 { Divider() }
-                    CrewRow(crew: c).padding(.vertical, 3)
+                    if i > 0 { Rectangle().fill(Color.ccMuted.opacity(0.2)).frame(height: 1) }
+                    CrewRow(crew: c, note: CrewHistory.note(history[c.crewId]), compact: true)
                 }
             }
         }
@@ -590,6 +644,35 @@ extension AppStore {
         if up.rxTest("RESERVE|STANDBY|SBY") { return "Reserve" }
         if up.rxTest("CRM|UPRT|EMER|SAFE_MT|SIM|TRAIN|REC|GS\\d|^COM") { return "Training" }
         return "Other duty"
+    }
+
+    /// Local calendar days between departure and arrival (the "+1" next to the arrival time).
+    func arrivalDayOffset(_ d: IFlightDuty) -> Int {
+        guard let leg = d.legTimes, let departs = leg.departs, let arrives = leg.arrives,
+              let fromZone = zone(leg.from), let toZone = zone(leg.to) else { return 0 }
+        var seoul = Calendar(identifier: .gregorian)
+        seoul.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        func ymd(_ date: Date, _ cal: Calendar) -> String {
+            let c = cal.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        }
+        let key = ymd(d.day, seoul)
+        func options(_ time: String, _ zone: String, _ offsets: ClosedRange<Int>) -> [Date] {
+            let t = time.split(separator: ":").compactMap { Int($0) }
+            guard t.count == 2 else { return [] }
+            return offsets.compactMap { Self.localDate(key, t[0], t[1], zone: zone, dayOffset: $0) }
+        }
+        guard let dep = options(departs, fromZone, -1...1).first(where: { ymd($0, seoul) == key }),
+              let arr = options(arrives, toZone, -1...2).filter({ $0.timeIntervalSince(dep) >= 1800 }).min() else { return 0 }
+        // Compare the two local calendar dates.
+        var from = Calendar(identifier: .gregorian), to = from, utc = from
+        from.timeZone = TimeZone(identifier: fromZone)!; to.timeZone = TimeZone(identifier: toZone)!; utc.timeZone = TimeZone(identifier: "UTC")!
+        func noon(_ date: Date, _ cal: Calendar) -> Date {
+            var c = cal.dateComponents([.year, .month, .day], from: date)
+            c.hour = 12
+            return utc.date(from: c)!
+        }
+        return utc.dateComponents([.day], from: noon(dep, from), to: noon(arr, to)).day ?? 0
     }
 
     /// Brings flights and non-flight duties fetched from the iFlight portal into the roster

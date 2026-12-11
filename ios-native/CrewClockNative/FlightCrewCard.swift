@@ -77,6 +77,12 @@ enum CrewHistory {
         }
     }
 
+    /// "3 flights · 11/20"; nothing for someone not flown with before.
+    static func note(_ person: CrewPerson?) -> String? {
+        guard let person, let last = person.flown.first else { return nil }
+        return "\(LF("%d flights", person.flown.count)) · \(shortDay(last.day))"
+    }
+
     /// "11/20", with the year for other years.
     static func shortDay(_ date: Date, now: Date = .now) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
@@ -112,11 +118,7 @@ struct FlightCrewCard: View {
 }
 
 extension FlightCrewCard {
-    /// "3 flights · 11/20", or "First time".
-    private func note(_ person: CrewPerson?) -> String {
-        guard let person, let last = person.flown.first else { return L("First time together") }
-        return "\(LF("%d flights", person.flown.count)) · \(CrewHistory.shortDay(last.day))"
-    }
+    private func note(_ person: CrewPerson?) -> String? { CrewHistory.note(person) }
 }
 
 /// One crew line: position badge, name (with Korean name when synced), right-aligned ID and duty type.
@@ -124,9 +126,11 @@ struct CrewRow: View {
     let crew: IFlightCrew
     /// History with this person, shown under the name.
     var note: String? = nil
+    /// One-line form for the iFlight list: history on the right, no employee ID or duty type.
+    var compact = false
     @State private var showingHistory = false
     var body: some View {
-        Button { showingHistory = true } label: { row }
+        Button { showingHistory = true } label: { if compact { compactRow } else { row } }
             .buttonStyle(.borderless)
             .accessibilityHint(L("Crew history"))
             .sheet(isPresented: $showingHistory) {
@@ -138,13 +142,29 @@ struct CrewRow: View {
             }
     }
 
+    private var badge: some View {
+        Text(crew.pic.isEmpty ? crew.rank : crew.pic)
+            .font(.caption.weight(.bold).monospaced())
+            .frame(width: 40, height: 24)
+            .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(Color.ccBlue)
+    }
+
+    private var compactRow: some View {
+        HStack(spacing: 10) {
+            badge
+            Text(crew.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
+                .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            if let note { Text(note).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted).fixedSize() }
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
     private var row: some View {
         HStack(spacing: 10) {
-            Text(crew.pic.isEmpty ? crew.rank : crew.pic)
-                .font(.caption.weight(.bold).monospaced())
-                .frame(width: 40, height: 24)
-                .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
-                .foregroundStyle(Color.ccBlue)
+            badge
             VStack(alignment: .leading, spacing: 1) {
                 (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
                  + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
