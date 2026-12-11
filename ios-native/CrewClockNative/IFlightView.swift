@@ -375,6 +375,7 @@ struct IFlightView: View {
                 Picker("", selection: $mode) {
                     Text("Sign in").tag(0)
                     Text("Flights (\(model.cache.duties.filter(\.isFlight).count))").tag(1)
+                    Text(L("Crew")).tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 20)
@@ -397,6 +398,9 @@ struct IFlightView: View {
                     .padding(.horizontal, 12).frame(minHeight: 44)
                     .background(Color.ccCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.horizontal, 20).padding(.bottom, 4)
+                    if mode == 2 {
+                        CrewStatsList(duties: model.cache.duties, search: search)
+                    } else {
                     List {
                         Section {
                             IFlightStatusLine(model: model).cardRow()
@@ -426,6 +430,7 @@ struct IFlightView: View {
                     .listSectionSpacing(14)
                     .contentMargins(.top, 4, for: .scrollContent)
                     .scrollContentBackground(.hidden)
+                    }
                 }
             }
             .screenBackground()

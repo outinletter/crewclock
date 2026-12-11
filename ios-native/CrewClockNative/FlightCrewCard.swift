@@ -26,19 +26,83 @@ extension IFlightModel {
     }
 }
 
+// MARK: - Crew history (from the on-device iFlight cache; nothing is sent or exported)
+
+/// One colleague and the flights shared with the user.
+struct CrewPerson: Identifiable {
+    let id: String
+    var name: String
+    var rank: String
+    /// Flights already flown together, newest first.
+    var flown: [IFlightDuty] = []
+    /// The next flight with this person, if one is saved.
+    var upcoming: IFlightDuty?
+}
+
+enum CrewHistory {
+    static var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        return c
+    }
+
+    /// The user is the one on (nearly) every saved crew list.
+    static func ownID(_ duties: [IFlightDuty]) -> String? {
+        let lists = duties.filter { $0.isFlight && !$0.crew.isEmpty }
+        var count: [String: Int] = [:]
+        for d in lists { for id in Set(d.crew.map(\.crewId)) where !id.isEmpty { count[id, default: 0] += 1 } }
+        guard let top = count.max(by: { $0.value < $1.value }), top.value >= 3, top.value * 10 >= lists.count * 8 else { return nil }
+        return top.key
+    }
+
+    /// Colleagues ordered by flights flown together; `since` limits the count to a period.
+    static func people(_ duties: [IFlightDuty], now: Date = .now, since: Date? = nil) -> [CrewPerson] {
+        let own = ownID(duties)
+        let today = calendar.startOfDay(for: now)
+        var out: [String: CrewPerson] = [:]
+        for d in duties.sorted(by: { $0.day < $1.day }) where d.isFlight {
+            var seen = Set<String>()
+            for m in d.crew where !m.crewId.isEmpty && m.crewId != own && seen.insert(m.crewId).inserted {
+                var p = out[m.crewId] ?? CrewPerson(id: m.crewId, name: m.name, rank: m.rank)
+                p.name = m.name; p.rank = m.rank
+                if d.day >= today { if p.upcoming == nil { p.upcoming = d } }
+                else if since.map({ d.day >= $0 }) ?? true { p.flown.insert(d, at: 0) }
+                out[m.crewId] = p
+            }
+        }
+        return out.values.sorted { a, b in
+            if a.flown.count != b.flown.count { return a.flown.count > b.flown.count }
+            let x = a.flown.first?.day ?? .distantPast, y = b.flown.first?.day ?? .distantPast
+            return x != y ? x > y : a.name < b.name
+        }
+    }
+
+    /// "11/20", with the year for other years.
+    static func shortDay(_ date: Date, now: Date = .now) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let md = "\(c.month ?? 0)/\(c.day ?? 0)"
+        return c.year == calendar.component(.year, from: now) ? md : "\((c.year ?? 0) % 100).\(md)"
+    }
+}
+
+// MARK: - Views
+
 /// Crew list inside the flight card area; hidden when no crew has been synced.
 struct FlightCrewCard: View {
     let flight: Flight
     var body: some View {
         let crew = IFlightModel.savedCrew(for: flight)
         if !crew.isEmpty {
+            let cache = IFlightModel.loadCache().duties
+            let own = CrewHistory.ownID(cache)
+            let history = Dictionary(CrewHistory.people(cache).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Crew · \(flight.number)")
                     VStack(spacing: 0) {
                         ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
                             if i > 0 { Divider() }
-                            CrewRow(crew: c).padding(.vertical, 3)
+                            CrewRow(crew: c, note: c.crewId == own ? nil : note(history[c.crewId])).padding(.vertical, 3)
                         }
                     }
                 }
@@ -47,24 +111,135 @@ struct FlightCrewCard: View {
     }
 }
 
+extension FlightCrewCard {
+    /// "3 flights · 11/20", or "First time".
+    private func note(_ person: CrewPerson?) -> String {
+        guard let person, let last = person.flown.first else { return L("First time together") }
+        return "\(LF("%d flights", person.flown.count)) · \(CrewHistory.shortDay(last.day))"
+    }
+}
+
 /// One crew line: position badge, name (with Korean name when synced), right-aligned ID and duty type.
 struct CrewRow: View {
     let crew: IFlightCrew
+    /// History with this person, shown under the name.
+    var note: String? = nil
+    @State private var showingHistory = false
     var body: some View {
+        Button { showingHistory = true } label: { row }
+            .buttonStyle(.borderless)
+            .accessibilityHint(L("Crew history"))
+            .sheet(isPresented: $showingHistory) {
+                NavigationStack {
+                    CrewHistoryView(crewID: crew.crewId, name: crew.name)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { showingHistory = false } } }
+                }
+                .presentationDragIndicator(.visible)
+            }
+    }
+
+    private var row: some View {
         HStack(spacing: 10) {
             Text(crew.pic.isEmpty ? crew.rank : crew.pic)
                 .font(.caption.weight(.bold).monospaced())
                 .frame(width: 40, height: 24)
                 .background(Color.ccBlueSoft, in: RoundedRectangle(cornerRadius: 6))
                 .foregroundStyle(Color.ccBlue)
-            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-             + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+                 + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let note { Text(note).font(.caption).foregroundStyle(Color.ccMuted) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
              + Text(crew.workType.isEmpty ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
                 .fixedSize()
         }
-        .frame(minHeight: 28)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Everything flown with one colleague.
+struct CrewHistoryView: View {
+    let crewID: String
+    let name: String
+
+    var body: some View {
+        let person = CrewHistory.people(IFlightModel.loadCache().duties).first { $0.id == crewID }
+        List {
+            Section {
+                LabeledContent(L("Employee ID"), value: crewID)
+                LabeledContent(L("Flown together"), value: LF("%d flights", person?.flown.count ?? 0))
+                if let last = person?.flown.first { LabeledContent(L("Last flown"), value: "\(CrewHistory.shortDay(last.day)) · \(last.code)") }
+                if let next = person?.upcoming { LabeledContent(L("Next together"), value: "\(CrewHistory.shortDay(next.day)) · \(next.code)") }
+            }
+            if let flown = person?.flown, !flown.isEmpty {
+                Section(L("Flights")) {
+                    ForEach(flown) { d in
+                        HStack(spacing: 10) {
+                            Text(CrewHistory.shortDay(d.day)).monospacedDigit().frame(width: 72, alignment: .leading)
+                            Text(d.code).fontWeight(.semibold)
+                            Spacer()
+                            if let leg = d.legTimes { Text("\(leg.from) → \(leg.to)").monospaced() }
+                        }
+                        .font(.subheadline)
+                    }
+                }
+            }
+        }
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The "Crew" tab of the iFlight screen: who the user has flown with most.
+struct CrewStatsList: View {
+    let duties: [IFlightDuty]
+    let search: String
+    @State private var thisYear = false
+    @State private var rank = ""
+
+    var body: some View {
+        let start = thisYear ? CrewHistory.calendar.dateInterval(of: .year, for: .now)?.start : nil
+        let all = CrewHistory.people(duties, since: start)
+        let ranks = Set(all.map(\.rank)).filter { !$0.isEmpty }.sorted()
+        let query = search.trimmingCharacters(in: .whitespaces).uppercased()
+        let shown = all.filter { p in
+            (rank.isEmpty || p.rank == rank) && (query.isEmpty || p.name.uppercased().contains(query) || p.id.contains(query))
+        }
+        List {
+            Section {
+                Picker(L("Period"), selection: $thisYear) {
+                    Text(L("All time")).tag(false); Text(L("This year")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                Picker(L("Rank"), selection: $rank) {
+                    Text(L("All ranks")).tag("")
+                    ForEach(ranks, id: \.self) { Text($0).tag($0) }
+                }
+            }
+            Section(LF("%d crew", shown.count)) {
+                if shown.isEmpty { Text(L("No crew records")).foregroundStyle(Color.ccMuted) }
+                ForEach(shown) { p in
+                    NavigationLink { CrewHistoryView(crewID: p.id, name: p.name) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(.subheadline.weight(.semibold))
+                                Text("\(p.rank) · \(p.id)").font(.caption).foregroundStyle(Color.ccMuted)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(LF("%d flights", p.flown.count)).font(.subheadline.monospacedDigit().weight(.semibold))
+                                if let last = p.flown.first { Text(CrewHistory.shortDay(last.day)).font(.caption).foregroundStyle(Color.ccMuted) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
     }
 }
