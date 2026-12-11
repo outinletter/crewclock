@@ -277,6 +277,8 @@ struct FlightStatsSection: View {
                         Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
+                    // Without this the List makes the whole card a share button.
+                    .buttonStyle(.borderless)
                     .accessibilityLabel("Share picture")
                     .padding(8)
                 }

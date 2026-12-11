@@ -39,6 +39,7 @@ struct BriefingView: View {
         let steps = store.flightAlarms(f)
         let next = steps.first { $0.active && $0.time > Date() }
         let state = store.briefing(f)
+        let showUp = store.settings.reportMinutes > 0 ? f.departure.addingTimeInterval(-Double(store.settings.reportMinutes) * 60) : nil
         return List {
             Section {
                 ForEach(store.expiringDocuments) { d in
@@ -58,7 +59,11 @@ struct BriefingView: View {
                 FlightCrewCard(flight: f).cardRow()
             }
             Section {
-                ForEach(steps) { a in stepRow(a, f, isNext: a.id == next?.id) }
+                ForEach(steps.filter { a in showUp.map { a.time <= $0 } ?? true }) { a in stepRow(a, f, isNext: a.id == next?.id) }
+                if let showUp {
+                    showUpRow(showUp, f)
+                    ForEach(steps.filter { $0.time > showUp }) { a in stepRow(a, f, isNext: a.id == next?.id) }
+                }
                 if steps.isEmpty {
                     Text("No preparation reminders. Configure them in Settings.").foregroundStyle(Color.ccMuted).plainRow()
                 }
@@ -255,6 +260,20 @@ struct BriefingView: View {
             }
             .tint(.ccGround)
         }
+    }
+
+    /// Show-up time from Settings, listed in time order with the reminders; it is not an alarm.
+    private func showUpRow(_ time: Date, _ f: Flight) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "diamond.fill").font(.system(size: 9)).foregroundStyle(Color.ccMuted).frame(width: 10)
+            Text(Fmt.time(time, zone: store.shown(f.from)) + " (\(store.suffix))")
+                .font(.headline.monospacedDigit()).foregroundStyle(Color.ccBlue)
+            Text(L("Show-Up")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk).lineLimit(1)
+            Spacer()
+            Text(Fmt.offset(store.settings.reportMinutes)).font(.caption).foregroundStyle(Color.ccMuted)
+        }
+        .plainRow()
+        .accessibilityElement(children: .combine)
     }
 
     private func taskRow(_ task: PrepTask, _ f: Flight) -> some View {
