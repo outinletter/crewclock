@@ -408,14 +408,28 @@ struct IFlightView: View {
                                 Card { Text(model.cache.syncedAt == nil ? "Sign in once to download this month and next month." : "No flights").foregroundStyle(Color.ccMuted) }
                                     .cardRow()
                             }
-                            let own = CrewHistory.ownID(model.cache.duties)
-                            let history = Dictionary(CrewHistory.people(model.cache.duties).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                            ForEach(flights) { d in
-                                IFlightCard(duty: d, ownID: own, history: history, foldable: IFlightView.isPast(d),
-                                            searching: !search.trimmingCharacters(in: .whitespaces).isEmpty)
-                                    .opacity(IFlightView.isPast(d) ? 0.75 : 1)
-                                    .cardRow()
+                        }
+                        let own = CrewHistory.ownID(model.cache.duties)
+                        let history = Dictionary(CrewHistory.people(model.cache.duties).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                        // Upcoming and past flights sit under their own headings.
+                        ForEach([false, true], id: \.self) { past in
+                            let group = flights.filter { IFlightView.isPast($0) == past }
+                            if !group.isEmpty {
+                                Section {
+                                    ForEach(group) { d in
+                                        IFlightCard(duty: d, ownID: own, history: history, foldable: past,
+                                                    searching: !search.trimmingCharacters(in: .whitespaces).isEmpty)
+                                            .opacity(past ? 0.75 : 1)
+                                            .cardRow()
+                                    }
+                                } header: {
+                                    Text("\(L(past ? "Past flights" : "Upcoming flights")) \(group.count)")
+                                        .font(.headline).foregroundStyle(past ? Color.ccMuted : Color.ccBlue)
+                                        .textCase(nil)
+                                }
                             }
+                        }
+                        Section {
                             Button(role: .destructive) { confirmingErase = true } label: {
                                 Label("Delete saved iFlight data and sign out", systemImage: "trash")
                                     .frame(maxWidth: .infinity, minHeight: 44)
