@@ -101,57 +101,6 @@ struct CrewTimelineBar: View {
 }
 struct CrewBarNode: Hashable { var time: String; var label: String; var date: Date }
 
-/// Alarms and departure on one bar, with the current time as a plane marker between the surrounding nodes.
-struct CrewTimeBar: View {
-  let nodes: [CrewBarNode]
-  let now: Date
-  var tint: Color = .white
-  var timeSize: CGFloat = 16
-  var labelSize: CGFloat = 12
-  private func progress() -> Double {
-    guard nodes.count > 1 else { return 0 }
-    if now <= nodes[0].date { return 0 }
-    if now >= nodes[nodes.count - 1].date { return Double(nodes.count - 1) }
-    let i = nodes.lastIndex { $0.date <= now } ?? 0
-    let span = nodes[i + 1].date.timeIntervalSince(nodes[i].date)
-    return Double(i) + (span > 0 ? now.timeIntervalSince(nodes[i].date) / span : 0)
-  }
-  var body: some View {
-    let p = progress()
-    VStack(spacing: 4) {
-      GeometryReader { geo in
-        let w = geo.size.width, cnt = Double(max(nodes.count, 1))
-        let x: (Double) -> CGFloat = { CGFloat(($0 + 0.5) / cnt) * w }
-        ZStack(alignment: .leading) {
-          Capsule().fill(tint.opacity(0.3)).frame(width: max(0, x(cnt - 1) - x(0)), height: 3).offset(x: x(0))
-          Capsule().fill(Color.blue).frame(width: max(0, x(p) - x(0)), height: 3).offset(x: x(0))
-          ForEach(Array(nodes.enumerated()), id: \.offset) { i, _ in
-            Circle().fill(Double(i) <= p ? Color.blue : tint.opacity(0.7)).frame(width: 9, height: 9).offset(x: x(Double(i)) - 4.5)
-          }
-          Image(systemName: "airplane").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-            .padding(5).background(Color.blue, in: Circle()).overlay(Circle().stroke(.white, lineWidth: 1.5))
-            .offset(x: x(p) - 11)
-        }
-        .frame(height: geo.size.height, alignment: .center)
-      }
-      .frame(height: 24)
-      HStack(alignment: .top, spacing: 0) {
-        ForEach(Array(nodes.enumerated()), id: \.offset) { _, node in
-          VStack(spacing: 1) {
-            Text(node.time).font(.system(size: timeSize, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-              .opacity(node.date < now ? 0.6 : 1)
-            Text(node.label).font(.system(size: labelSize, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6).opacity(0.85)
-          }
-          .foregroundStyle(tint)
-          .frame(maxWidth: .infinity)
-        }
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(nodes.map { $0.time + " " + $0.label }.joined(separator: ", "))
-  }
-}
-
 extension CrewBarNode {
   /// Four slots shared by the widget, Briefing and Roster: two of the user's reminders, show-up and departure.
   /// Boarding is left off the bar (its alarm still rings). Without a show-up time a third reminder takes its place.
@@ -230,11 +179,7 @@ struct CrewStepBar: View {
 
 extension CrewBarNode {
   /// Window of at most five nodes around now: the last passed node and the following ones.
-  static func window(_ list: [CrewBarNode], now: Date) -> [CrewBarNode] {
-    let firstFuture = list.firstIndex { $0.date > now } ?? list.count
-    return Array(list[max(0, firstFuture - 1)...].prefix(5))
   }
-}
 
 @available(iOS 16.2, *)
 struct CrewNextAlarmAttributes: ActivityAttributes {
@@ -253,6 +198,11 @@ struct CrewNextAlarmAttributes: ActivityAttributes {
     var totalSeconds: Int? = nil
     var stops: [CrewTimelineStop]? = nil
     var isReminder: Bool? = nil
+    /// Show-up moment of the same flight, for the time bar.
+    var reportAt: Date? = nil
+    /// Reminders on the bar that will not ring.
+    var silent: [Date]? = nil
+    var language: String? = nil
   }
   var alarmID: String
 }

@@ -233,6 +233,56 @@ struct CrewReminderLiveView<Icon: View>: View {
   }
 }
 
+/// Lock-screen Live Activity of a flight: route, time left to the next reminder and the same time bar as the app.
+struct CrewFlightLiveView: View {
+  let state: CrewNextAlarmAttributes.ContentState
+  private var ko: Bool { state.language.map { $0 == "ko" } ?? (Locale.preferredLanguages.first?.hasPrefix("ko") == true) }
+
+  private func nodes(now: Date) -> [CrewBarNode] {
+    func node(_ label: String, _ date: Date) -> CrewBarNode {
+      CrewBarNode(time: CrewSurfaceAlarm.format(date, zone: state.zone, pattern: "HH:mm"), label: label, date: date)
+    }
+    return CrewBarNode.slots(
+      reminders: (state.stops ?? []).filter { $0.date != state.flightDeparture }.map { node($0.label, $0.date) },
+      showUp: state.reportAt.map { node(ko ? "출두" : "Show-Up", $0) },
+      departure: state.flightDeparture.map { node(ko ? "출발" : "Departure", $0) },
+      now: now)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 8) {
+        Image(systemName: "airplane").font(.system(size: 15, weight: .semibold)).foregroundStyle(crewAccent)
+        Text(state.flightNumber ?? state.flight).font(.system(size: 17, weight: .bold)).layoutPriority(1)
+        Text("\(state.departureAirport ?? "—") → \(state.arrivalAirport ?? "—")").font(.system(size: 17, weight: .semibold))
+        Spacer(minLength: 4)
+        Text(CrewSurfaceAlarm.displayDay(state.departureDate)).font(.system(size: 14, weight: .semibold)).opacity(0.8)
+      }
+      .lineLimit(1).minimumScaleFactor(0.7)
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)).opacity(0.85)
+        Spacer(minLength: 4)
+        Group {
+          if state.date > Date() {
+            Text(TimeDataSource<Date>.currentDate,
+                 format: SystemFormatStyle.DateOffset(to: state.date, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never)
+                   .locale(Locale(identifier: ko ? "ko_KR" : "en_US")))
+          } else {
+            Text(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
+          }
+        }
+        .font(.system(size: 22, weight: .bold)).monospacedDigit().multilineTextAlignment(.trailing)
+        .environment(\.locale, Locale(identifier: ko ? "ko_KR" : "en_US"))
+      }
+      .lineLimit(1).minimumScaleFactor(0.6)
+      TimelineView(.periodic(from: .now, by: 60)) { ctx in
+        CrewStepBar(nodes: nodes(now: ctx.date), now: ctx.date, silent: Set(state.silent ?? []),
+                    tint: Color.primary, accent: crewAccent, timeSize: 15, labelSize: 12, gap: 3)
+      }
+    }
+  }
+}
+
 struct CrewNextAlarmActivity: Widget {
   private func appIcon(size: CGFloat, cornerRadius: CGFloat) -> some View {
     Image("WidgetAppIcon")
@@ -250,53 +300,7 @@ struct CrewNextAlarmActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: CrewNextAlarmAttributes.self) { context in
       Group { if context.state.isReminder == true { CrewReminderLiveView(state: context.state, icon: appIcon(size: 45, cornerRadius: 10)) } else {
-      HStack(alignment: .center, spacing: 12) {
-        appIcon(size: 45, cornerRadius: 10)
-
-        VStack(alignment: .leading, spacing: 3) {
-          HStack {
-            Text("CrewClock")
-              .font(.system(size: 15, weight: .semibold))
-              .foregroundStyle(.primary)
-            Spacer()
-          }
-
-          HStack(spacing: 4) {
-            Image(systemName: "airplane")
-              .font(.system(size: 15, weight: .semibold))
-              .foregroundStyle(Color.blue)
-            Text("\(String((context.state.departureDate ?? "").suffix(5)).replacingOccurrences(of: "-", with: "/")) · \(context.state.departureTime ?? "—") \(context.state.departureAirport ?? "—") → \(context.state.arrivalAirport ?? "—") \(context.state.arrivalTime ?? "—")")
-              .font(.system(size: 17, weight: .semibold))
-              .lineLimit(1)
-              .minimumScaleFactor(0.7)
-          }
-          .foregroundStyle(.primary)
-
-          HStack(spacing: 4) {
-            Text("\(context.state.label) · \(CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")) · -")
-            CrewRemainingTime(date: context.state.date)
-          }
-          .font(.system(size: 15, weight: .medium))
-          .foregroundStyle(.primary.opacity(0.82))
-          .monospacedDigit()
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-
-          let total = TimeInterval(context.state.totalSeconds ?? 3600)
-          let end = context.state.date
-          let start = min(Date(), end.addingTimeInterval(-total))
-          if let stops = context.state.stops, stops.count > 1 {
-            TimelineView(.periodic(from: .now, by: 60)) { ctx in
-              CrewTimeBar(nodes: CrewBarNode.window(stops.map {
-                CrewBarNode(time: CrewSurfaceAlarm.format($0.date, zone: context.state.zone, pattern: "HH:mm"), label: $0.label, date: $0.date)
-              }, now: ctx.date), now: ctx.date, tint: Color.primary, timeSize: 14, labelSize: 11)
-            }
-          } else if end > Date() {
-            ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-              .tint(.blue)
-          }
-        }
-      }
+      CrewFlightLiveView(state: context.state)
       } }
       .padding(.vertical, 10)
       .padding(.horizontal, 12)

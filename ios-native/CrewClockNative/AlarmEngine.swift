@@ -460,7 +460,7 @@ final class SurfaceHub {
             }
         }
         func state(_ alarm: CrewSurfaceAlarm) -> CrewNextAlarmAttributes.ContentState {
-            .init(label: alarm.label, date: alarm.date, zone: alarm.zone, flight: payload.flight,
+            var content = CrewNextAlarmAttributes.ContentState(label: alarm.label, date: alarm.date, zone: alarm.zone, flight: payload.flight,
                   flightNumber: payload.flightNumber, departureDate: payload.departureDate,
                   departureAirport: payload.departureAirport, arrivalAirport: payload.arrivalAirport,
                   departureTime: payload.departureTime, arrivalTime: payload.arrivalTime,
@@ -472,6 +472,12 @@ final class SurfaceHub {
                           + [CrewTimelineStop(label: L("Departure"), date: Date(timeIntervalSince1970: dep))]
                   },
                   isReminder: alarm.flightDeparture == nil)
+            if let dep = alarm.flightDeparture, abs(dep - (payload.departureAt ?? 0)) < 60 {
+                content.reportAt = payload.reportAt.map(Date.init(timeIntervalSince1970:))
+            }
+            content.silent = (payload.pausedAlarms ?? []).map(\.date)
+            content.language = payload.language
+            return content
         }
         for activity in Activity<CrewNextAlarmAttributes>.activities {
             if !enabled || !payload.allowed || next?.id != activity.attributes.alarmID {
