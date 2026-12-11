@@ -136,6 +136,14 @@ struct FlightCrewCard: View {
     }
 }
 
+/// For anything that changes the height of a list row: an animated resize makes the whole card jump and
+/// the new content overlap the line above, so the change is applied at once.
+func withoutRowAnimation(_ change: () -> Void) {
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction, change)
+}
+
 /// One crew line. Tapping it unfolds the shared history underneath; one line per card is open at a time.
 struct CrewRow: View {
     let crew: IFlightCrew
@@ -156,7 +164,7 @@ struct CrewRow: View {
         VStack(alignment: .leading, spacing: 4) {
             if expandable {
                 Button {
-                    withAnimation { openID = isOpen ? nil : crew.id; showingAll = false }
+                    withoutRowAnimation { openID = isOpen ? nil : crew.id; showingAll = false }
                 } label: { line }
                     .buttonStyle(.borderless)
                     .accessibilityHint(L("Crew history"))
@@ -184,7 +192,7 @@ struct CrewRow: View {
                 }
             }
             if flown.count > 3 && !showingAll {
-                Button { withAnimation { showingAll = true } } label: {
+                Button { withoutRowAnimation { showingAll = true } } label: {
                     Text(LF("View all %d", flown.count)).fontWeight(.semibold)
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }

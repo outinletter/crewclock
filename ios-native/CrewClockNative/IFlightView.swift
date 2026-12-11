@@ -593,7 +593,7 @@ private struct IFlightCard: View {
 
     @ViewBuilder private var header: some View {
         if foldable && !searching {
-            Button { withAnimation { expanded.toggle() } } label: { summary.contentShape(Rectangle()) }
+            Button { withoutRowAnimation { expanded.toggle() } } label: { summary.contentShape(Rectangle()) }
                 .buttonStyle(.borderless)
                 .accessibilityHint(L(expanded ? "Hide crew" : "Show crew"))
         } else {
