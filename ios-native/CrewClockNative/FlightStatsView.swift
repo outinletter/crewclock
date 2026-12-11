@@ -43,19 +43,153 @@ struct FlightStats {
     var blockText: String { "\(blockMinutes / 60)h \(String(format: "%02d", blockMinutes % 60))m" }
 }
 
-/// Coarse, hand-simplified continent outlines (lon, lat) drawn as a static backdrop; bundled in code, no network.
-enum WorldOutline {
-    static let polygons: [[(Double, Double)]] = [
-        [(-168,66),(-162,70),(-141,70),(-125,70),(-108,68),(-95,72),(-82,68),(-80,63),(-93,60),(-94,57),(-82,53),(-79,57),(-77,62),(-70,60),(-62,57),(-56,52),(-65,47),(-60,46),(-67,44),(-70,42),(-74,40),(-76,35),(-81,31),(-80,26),(-82,27),(-84,30),(-89,30),(-94,29),(-97,26),(-97,22),(-94,18),(-90,21),(-87,21),(-88,16),(-83,15),(-83,10),(-79,9),(-77,8),(-80,7),(-85,10),(-87,13),(-92,15),(-97,16),(-105,20),(-109,25),(-113,31),(-115,30),(-110,23),(-117,32),(-121,35),(-124,40),(-124,47),(-128,51),(-134,57),(-140,60),(-150,60),(-155,57),(-163,55),(-158,58),(-165,61),(-166,64)],
-        [(-73,78),(-60,82),(-30,83),(-20,80),(-20,72),(-30,68),(-42,60),(-50,64),(-55,70),(-68,76)],
-        [(-77,8),(-72,12),(-62,10),(-52,5),(-50,0),(-44,-2),(-35,-5),(-39,-15),(-41,-22),(-48,-26),(-53,-34),(-58,-38),(-63,-41),(-65,-46),(-68,-52),(-70,-54),(-74,-50),(-73,-40),(-71,-30),(-70,-18),(-76,-14),(-81,-5),(-80,0),(-78,3)],
-        [(-17,21),(-10,30),(-6,36),(10,37),(11,33),(20,31),(32,31),(34,28),(38,20),(43,12),(51,12),(45,2),(40,-4),(40,-15),(35,-24),(32,-29),(27,-34),(20,-35),(17,-30),(12,-17),(13,-8),(9,-1),(9,4),(5,6),(-3,5),(-8,4),(-13,8),(-17,14)],
-        [(-9,37),(-9,43),(-2,44),(-5,48),(2,51),(8,54),(8,57),(11,56),(14,54),(22,55),(24,60),(30,60),(22,64),(18,60),(16,56),(12,58),(5,60),(5,62),(14,68),(25,71),(40,67),(44,68),(60,69),(70,73),(80,73),(100,77),(113,74),(140,72),(160,70),(180,69),(180,65),(170,60),(163,58),(156,51),(156,57),(142,59),(135,54),(141,52),(140,48),(131,43),(129,36),(126,35),(126,38),(121,40),(122,37),(119,35),(122,30),(120,24),(110,20),(108,16),(109,11),(105,9),(101,13),(100,8),(104,1),(98,8),(97,17),(92,22),(87,21),(80,15),(77,8),(73,17),(70,21),(66,25),(57,25),(56,27),(50,30),(48,29),(51,25),(56,26),(59,22),(52,16),(43,13),(35,28),(34,31),(36,36),(30,36),(26,38),(26,41),(23,40),(22,37),(19,41),(13,45),(16,41),(18,40),(16,38),(12,42),(8,44),(3,43),(-1,38),(-6,36)],
-        [(114,-22),(122,-18),(130,-12),(137,-12),(137,-16),(142,-11),(146,-19),(153,-26),(151,-34),(147,-38),(140,-38),(135,-34),(129,-32),(116,-35),(115,-30)],
-        [(-5,50),(1,51),(2,53),(-2,56),(-3,58),(-6,58),(-5,55),(-3,54),(-5,52)],
-        [(130,31),(135,34),(140,36),(142,40),(141,45),(145,44),(140,41),(138,37),(132,35)],
-        [(44,-25),(49,-15),(50,-13),(47,-25),(45,-25)]
-    ]
+/// Route map drawing ported from FlightBoard: Pacific-centred equirectangular projection to unit coordinates
+/// and great-circle arcs over Natural Earth 1:110m land (public domain), bundled with the app.
+enum MapProjection {
+    static let centerLongitude = 150.0
+    static let topLatitude = 80.0, bottomLatitude = -58.0
+    static func x(_ lon: Double) -> Double {
+        var s = (lon - (centerLongitude - 180)).truncatingRemainder(dividingBy: 360)
+        if s < 0 { s += 360 }
+        return s / 360
+    }
+    static func y(_ lat: Double) -> Double { (topLatitude - lat) / (topLatitude - bottomLatitude) }
+    /// Makes x continuous along a path (no jump across the seam); values may leave 0...1.
+    static func unwrap(_ xs: [Double]) -> [Double] {
+        var out: [Double] = []
+        for x in xs {
+            guard let last = out.last else { out.append(x); continue }
+            var v = x
+            while v - last > 0.5 { v -= 1 }
+            while last - v > 0.5 { v += 1 }
+            out.append(v)
+        }
+        return out
+    }
+    /// Points along the great circle between two coordinates.
+    static func greatCircle(_ a: (lat: Double, lon: Double), _ b: (lat: Double, lon: Double), steps: Int = 48) -> [(lat: Double, lon: Double)] {
+        func vec(_ p: (lat: Double, lon: Double)) -> (Double, Double, Double) {
+            let la = p.lat * .pi / 180, lo = p.lon * .pi / 180
+            return (cos(la) * cos(lo), cos(la) * sin(lo), sin(la))
+        }
+        let (ax, ay, az) = vec(a), (bx, by, bz) = vec(b)
+        let d = acos(max(-1, min(1, ax * bx + ay * by + az * bz)))
+        guard d > 1e-6 else { return [a, b] }
+        return (0...steps).map { i in
+            let f = Double(i) / Double(steps)
+            let s1 = sin((1 - f) * d) / sin(d), s2 = sin(f * d) / sin(d)
+            let x = s1 * ax + s2 * bx, y = s1 * ay + s2 * by, z = s1 * az + s2 * bz
+            return (atan2(z, sqrt(x * x + y * y)) * 180 / .pi, atan2(y, x) * 180 / .pi)
+        }
+    }
+    /// Land polygons in unit coordinates, unwrapped across the seam (computed once).
+    static let land: [[CGPoint]] = {
+        guard let url = Bundle.main.url(forResource: "world_land", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let polygons = try? JSONDecoder().decode([[[Double]]].self, from: data) else { return [] }
+        return polygons.map { poly in
+            let xs = unwrap(poly.map { x($0[0]) })
+            return zip(xs, poly).map { CGPoint(x: $0, y: y($1[1])) }
+        }
+    }()
+}
+
+/// The routes flown, drawn like FlightBoard's route map and framed to fit them. The next flight's route is highlighted.
+struct RouteMapCanvas: View {
+    let flights: [Flight]
+    let home: String
+
+    var body: some View {
+        let ocean = Color(red: 0x13 / 255, green: 0x26 / 255, blue: 0x4A / 255)
+        let land = Color(red: 0x24 / 255, green: 0x41 / 255, blue: 0x6E / 255)
+        let accent = Color(red: 0xE0 / 255, green: 0xC8 / 255, blue: 0xA8 / 255)
+        Canvas { ctx, size in
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(ocean))
+            let homeX = AirportCoords.point(home).map { MapProjection.x($0.lon) } ?? 0.5
+            /// Unit position of an airport, on the copy of the world nearest the base.
+            func unit(_ code: String) -> CGPoint? {
+                guard let c = AirportCoords.point(code) else { return nil }
+                let x = MapProjection.x(c.lon)
+                return CGPoint(x: x + (homeX - x).rounded(), y: MapProjection.y(c.lat))
+            }
+            func arc(_ from: String, _ to: String) -> [CGPoint]? {
+                guard let a = AirportCoords.point(from), let b = AirportCoords.point(to), let start = unit(from) else { return nil }
+                let points = MapProjection.greatCircle(a, b, steps: 32)
+                let xs = MapProjection.unwrap([Double(start.x)] + points.dropFirst().map { MapProjection.x($0.lon) })
+                return zip(xs, points).map { CGPoint(x: $0, y: MapProjection.y($1.lat)) }
+            }
+            var seen = Set<String>()
+            let routes = flights.filter { seen.insert([$0.from, $0.to].sorted().joined(separator: "-")).inserted }
+                .compactMap { arc($0.from, $0.to) }
+            var visits: [String: Int] = [:]
+            for f in flights { visits[f.from, default: 0] += 1; visits[f.to, default: 0] += 1 }
+            let next = flights.filter { $0.departure > Date() }.min { $0.departure < $1.departure }
+
+            // Fit every route, with the same scale in degrees on both axes so the map keeps its true proportions.
+            let all = routes.flatMap { $0 } + [unit(home)].compactMap { $0 }
+            let allX = all.map { Double($0.x) }, allY = all.map { Double($0.y) }
+            let minX = allX.min() ?? homeX, maxX = allX.max() ?? homeX
+            let minY = allY.min() ?? 0.3, maxY = allY.max() ?? 0.3
+            let height = MapProjection.topLatitude - MapProjection.bottomLatitude
+            let spanLon = max(45, (maxX - minX) * 360 * 1.18), spanLat = max(30, (maxY - minY) * height * 1.3)
+            let perDegree = max(min(size.width / spanLon, size.height / spanLat), size.width / 360)
+            let kx = perDegree * 360, ky = perDegree * height
+            let midX = (minX + maxX) / 2
+            var midY = (minY + maxY) / 2
+            let half = size.height / 2 / ky
+            midY = half < 0.5 ? min(max(midY, half), 1 - half) : 0.5
+            func project(_ u: CGPoint) -> CGPoint {
+                CGPoint(x: size.width / 2 + (u.x - midX) * kx, y: size.height / 2 + (u.y - midY) * ky)
+            }
+            func path(_ points: [CGPoint], shift: CGFloat, close: Bool) -> Path {
+                var p = Path()
+                for (i, pt) in points.enumerated() {
+                    let q = project(CGPoint(x: pt.x + shift, y: pt.y))
+                    if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+                }
+                if close { p.closeSubpath() }
+                return p
+            }
+            // Antarctica lies wholly below the framed latitudes and would only show as a stripe.
+            for shape in MapProjection.land where shape.contains(where: { $0.y < 1 }) {
+                for shift in [-1.0, 0, 1] { ctx.fill(path(shape, shift: shift, close: true), with: .color(land)) }
+            }
+            for route in routes { ctx.stroke(path(route, shift: 0, close: false), with: .color(accent.opacity(0.55)), lineWidth: 1.2) }
+            if let next, let route = arc(next.from, next.to) {
+                ctx.stroke(path(route, shift: 0, close: false), with: .color(accent), lineWidth: 2.8)
+            }
+            func dot(_ p: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)) }
+            let highlighted = next.map { $0.to == home ? $0.from : $0.to }
+            for code in visits.keys where code != home {
+                if let u = unit(code) { ctx.fill(dot(project(u), code == highlighted ? 4 : 2.8), with: .color(accent)) }
+            }
+            // Names where they fit: the next destination first, then the most visited airports.
+            var taken: [CGRect] = []
+            if let u = unit(home) { let p = project(u); taken.append(CGRect(x: p.x - 20, y: p.y - 10, width: 40, height: 34)) }
+            let order = [highlighted].compactMap { $0 } + visits.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
+            let bounds = CGRect(origin: .zero, size: size)
+            var named = Set<String>()
+            for code in order where code != home && named.insert(code).inserted {
+                guard let u = unit(code) else { continue }
+                let p = project(u)
+                // Above the dot, or to a side or below when that spot is taken (airports close to the base).
+                let w = CGFloat(code.count) * 7 + 4
+                let spots = [CGPoint(x: 0, y: -10), CGPoint(x: -w / 2 - 6, y: 0), CGPoint(x: w / 2 + 6, y: 0), CGPoint(x: 0, y: 11)]
+                    .map { CGPoint(x: p.x + $0.x, y: p.y + $0.y) }
+                func box(_ c: CGPoint) -> CGRect { CGRect(x: c.x - w / 2, y: c.y - 6.5, width: w, height: 13) }
+                guard let spot = spots.first(where: { s in bounds.contains(box(s)) && !taken.contains { $0.intersects(box(s)) } }) else { continue }
+                taken.append(box(spot))
+                ctx.draw(Text(code).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(.white), at: spot)
+            }
+            if let u = unit(home) {
+                let p = project(u)
+                ctx.fill(dot(p, 5.5), with: .color(accent))
+                ctx.stroke(dot(p, 8.5), with: .color(accent.opacity(0.6)), lineWidth: 1.5)
+                ctx.draw(Text(home).font(.system(size: 12, weight: .heavy, design: .monospaced)).foregroundColor(.white),
+                         at: CGPoint(x: p.x, y: p.y + 17))
+            }
+        }
+    }
 }
 
 /// Route map card: arcs between airports on a dark graticule, with a stat strip.
@@ -65,113 +199,15 @@ struct FlightMapCard: View {
     let subtitle: LocalizedStringKey
     let home: String
 
-    /// Longitude of the base station; the map is centred on it so Europe falls to the left and the Americas to the right.
-    private var centerLon: Double { AirportCoords.point(home)?.lon ?? 0 }
-
-    private func wrapped(_ lon: Double) -> Double {
-        var d = (lon - centerLon).truncatingRemainder(dividingBy: 360)
-        if d > 180 { d -= 360 }
-        if d < -180 { d += 360 }
-        return d
-    }
-
-    /// Vertical extent fitted to the airports actually flown, so the map is not mostly empty.
-    private var latRange: (top: Double, span: Double) {
-        let lats = flights.flatMap { [$0.from, $0.to] }.compactMap { AirportCoords.point($0)?.lat }
-        guard let lo = lats.min(), let hi = lats.max() else { return (80, 140) }
-        var top = min(80, hi + 14), bottom = max(-60, lo - 14)
-        if top - bottom < 45 { let mid = (top + bottom) / 2; top = min(80, mid + 22.5); bottom = max(-60, top - 45) }
-        return (top, max(45, top - bottom))
-    }
-
-    private func project(_ p: (lat: Double, lon: Double), _ size: CGSize, wrap: Bool = true) -> CGPoint {
-        let r = latRange
-        return CGPoint(x: ((wrap ? wrapped(p.lon) : p.lon - centerLon) + 180) / 360 * size.width, y: (r.top - p.lat) / r.span * size.height)
-    }
-
-    private var routes: [(String, String)] {
-        var seen = Set<String>(); var out: [(String, String)] = []
-        for f in flights {
-            let key = [f.from, f.to].sorted().joined(separator: "-")
-            if seen.insert(key).inserted { out.append((f.from, f.to)) }
-        }
-        return out
-    }
-
-    private struct Dot { let code: String; let point: CGPoint; let showLabel: Bool }
-
-    /// Dots for every airport; labels are dropped where they would overlap an earlier one (home first).
-    private func labelled(_ size: CGSize) -> [Dot] {
-        let codes = Set(flights.flatMap { [$0.from, $0.to] }).sorted { a, b in a == home ? true : (b == home ? false : a < b) }
-        var placed: [CGPoint] = []
-        var out: [Dot] = []
-        for code in codes {
-            guard let p = AirportCoords.point(code) else { continue }
-            let pt = project(p, size)
-            let clash = placed.contains { hypot($0.x - pt.x, $0.y - pt.y) < 26 }
-            if !clash { placed.append(pt) }
-            out.append(Dot(code: code, point: pt, showLabel: !clash))
-        }
-        return out
-    }
-
     var body: some View {
         let stats = FlightStats(flights)
         VStack(alignment: .leading, spacing: 10) {
             Text("CrewClock").font(.headline).foregroundStyle(.white)
             Text(title).font(.system(size: 30, weight: .heavy)).foregroundStyle(.white)
             Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.6))
-            GeometryReader { geo in
-                let size = geo.size
-                ZStack {
-                    Path { p in
-                        for poly in WorldOutline.polygons {
-                            for shift in [-360.0, 0, 360] {
-                                for (i, c) in poly.enumerated() {
-                                    let pt = project((lat: c.1, lon: c.0 + shift), size, wrap: false)
-                                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                                }
-                                p.closeSubpath()
-                            }
-                        }
-                    }
-                    .fill(Color.white.opacity(0.13))
-                    Path { p in
-                        for lon in stride(from: -150.0, through: 150, by: 30) {
-                            let x = (wrapped(lon + (centerLon / 30).rounded() * 30) + 180) / 360 * size.width
-                            p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: size.height))
-                        }
-                        for lat in stride(from: -60.0, through: 60, by: 30) {
-                            let y = (80 - lat) / 140 * size.height
-                            p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y))
-                        }
-                    }
-                    .stroke(Color.white.opacity(0.07), lineWidth: 0.5)
-                    ForEach(Array(routes.enumerated()), id: \.offset) { _, r in
-                        if let a = AirportCoords.point(r.0), let b = AirportCoords.point(r.1) {
-                            let pa = project(a, size), pb = project(b, size)
-                            let lift = min(size.height * 0.5, hypot(pb.x - pa.x, pb.y - pa.y) * 0.35)
-                            Path { p in
-                                p.move(to: pa)
-                                p.addQuadCurve(to: pb, control: CGPoint(x: (pa.x + pb.x) / 2, y: min(pa.y, pb.y) - lift))
-                            }
-                            .stroke(Color(red: 0.4, green: 0.65, blue: 1), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                        }
-                    }
-                    ForEach(labelled(size), id: \.code) { item in
-                        let isHome = item.code == home
-                        Circle().fill(isHome ? Color(red: 0.6, green: 0.9, blue: 0.3) : .white)
-                            .frame(width: isHome ? 10 : 6, height: isHome ? 10 : 6)
-                            .position(item.point)
-                        if item.showLabel {
-                            Text(item.code).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                                .position(x: item.point.x, y: item.point.y + 10)
-                        }
-                    }
-                }
-            }
-            .aspectRatio(2.2, contentMode: .fit)
-            .clipped()
+            RouteMapCanvas(flights: flights, home: home)
+                .aspectRatio(1.7, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack {
                 stat("\(stats.flights)", "FLIGHTS")
                 stat("\(stats.destinations)", "AIRPORTS")

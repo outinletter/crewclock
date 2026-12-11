@@ -18,6 +18,7 @@
 		767700F804C9EEDA6391AB2B /* BriefingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9994A61267AA2FA4366739 /* BriefingView.swift */; };
 		77D73F3EEBDAD084377AE28F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7FAEE0566BC2BC46E0A9160 /* Theme.swift */; };
 		8754BE76BA9EB5CD5A05F2DE /* airport_coords.json in Resources */ = {isa = PBXBuildFile; fileRef = 5A2DD023FF6CD5034B540891 /* airport_coords.json */; };
+		7A1F00C2D4E84B0A9C3E1102 /* world_land.json in Resources */ = {isa = PBXBuildFile; fileRef = 7A1F00C2D4E84B0A9C3E1101 /* world_land.json */; };
 		87A63D84D0B7FF72A256CC20 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9A8FA3A508FD986FFCBB69 /* Store.swift */; };
 		91117092174801A0A58B8EB9 /* en.lproj in Resources */ = {isa = PBXBuildFile; fileRef = BB1D5C814504E3EDB7EC6B91 /* en.lproj */; };
 		9DAC7FDB2E73C97626A2B05F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F9CA8CBBDFE602713C0F2C88 /* PrivacyInfo.xcprivacy */; };
@@ -75,6 +76,7 @@
 		4DD2D3E839DFC5C405AECB08 /* CrewClockWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CrewClockWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		55C81EABC7C8E76DA0424F03 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5A2DD023FF6CD5034B540891 /* airport_coords.json */ = {isa = PBXFileReference; includeInIndex = 1; name = airport_coords.json; path = Resources/airport_coords.json; sourceTree = "<group>"; };
+		7A1F00C2D4E84B0A9C3E1101 /* world_land.json */ = {isa = PBXFileReference; includeInIndex = 1; name = world_land.json; path = Resources/world_land.json; sourceTree = "<group>"; };
 		64F4AD0B7916840FA9269B92 /* IFlightView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IFlightView.swift; sourceTree = "<group>"; };
 		7FE831930BD9855C1B8840D7 /* CrewSurfaceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CrewSurfaceModels.swift; path = Shared/CrewSurfaceModels.swift; sourceTree = "<group>"; };
 		8503A433B910058913BED83F /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -155,6 +157,7 @@
 				8503A433B910058913BED83F /* Assets.xcassets */,
 				CFEAB202D67062F62819EB96 /* airport_timezones.json */,
 				5A2DD023FF6CD5034B540891 /* airport_coords.json */,
+				7A1F00C2D4E84B0A9C3E1101 /* world_land.json */,
 				C12C1691CAE8091B19E39126 /* airport_cities.json */,
 				9AE722212F20C0C127E66578 /* PrivacyInfo.xcprivacy */,
 				EA93CF9D28764A93FAB26FDF /* ko.lproj */,
@@ -282,6 +285,7 @@
 				205036F7FDBBC661CEDCABF1 /* Assets.xcassets in Resources */,
 				D6C91B01C099940111708F5A /* airport_timezones.json in Resources */,
 				8754BE76BA9EB5CD5A05F2DE /* airport_coords.json in Resources */,
+				7A1F00C2D4E84B0A9C3E1102 /* world_land.json in Resources */,
 				EE01C7F98A45437FB6DDF7DC /* airport_cities.json in Resources */,
 				B5E840801C759DE22D9ECAE6 /* PrivacyInfo.xcprivacy in Resources */,
 				F978D95417F0E2F2CC753D6C /* ko.lproj in Resources */,
@@ -342,7 +346,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 146;
+				CURRENT_PROJECT_VERSION = 147;
 				DEVELOPMENT_TEAM = A7QB8PT33N;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
@@ -365,7 +369,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 146;
+				CURRENT_PROJECT_VERSION = 147;
 				DEVELOPMENT_TEAM = A7QB8PT33N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CrewClockNative/Info.plist;
@@ -392,7 +396,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = CrewClockNative/CrewClock.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 146;
+				CURRENT_PROJECT_VERSION = 147;
 				DEVELOPMENT_TEAM = A7QB8PT33N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CrewClockNative/Info.plist;
@@ -479,7 +483,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = CrewClockWidgets/CrewClockWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 146;
+				CURRENT_PROJECT_VERSION = 147;
 				DEVELOPMENT_TEAM = A7QB8PT33N;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CrewClockWidgets/Info.plist;
