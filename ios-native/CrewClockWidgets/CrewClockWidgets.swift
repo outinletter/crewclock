@@ -41,7 +41,7 @@ struct CrewNextAlarmView: View {
     let airport = entry.payload.departureAirport ?? ""
     return airport.isEmpty ? number : "\(number) · \(airport)"
   }
-  var shortDate: String { CrewSurfaceAlarm.displayDay(entry.payload.departureDate) }
+  var shortDate: String { CrewSurfaceAlarm.displayDay(entry.payload.departureDate, korean: entry.payload.language != "en") }
   var flightDetail: String {
     let dep = entry.payload.departureTime ?? "—"
     let from = entry.payload.departureAirport ?? "—"
@@ -238,6 +238,20 @@ struct CrewFlightLiveView: View {
   let state: CrewNextAlarmAttributes.ContentState
   private var ko: Bool { state.language.map { $0 == "ko" } ?? (Locale.preferredLanguages.first?.hasPrefix("ko") == true) }
 
+  /// "Today" / "Tomorrow" for a departure that near; the system keeps the word right across midnight.
+  private var relativeDay: SystemFormatStyle.DateReference? {
+    guard let value = state.departureDate else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: state.zone) ?? TimeZone(secondsFromGMT: 0)!
+    let parts = value.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3,
+          let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)),
+          let ahead = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: day)).day,
+          (0...1).contains(ahead) else { return nil }
+    return SystemFormatStyle.DateReference(to: day, allowedFields: [.day], maxFieldCount: 1, thresholdField: .day)
+      .locale(Locale(identifier: ko ? "ko_KR" : "en_US")).calendar(calendar)
+  }
+
   private func nodes(now: Date) -> [CrewBarNode] {
     func node(_ label: String, _ date: Date) -> CrewBarNode {
       CrewBarNode(time: CrewSurfaceAlarm.format(date, zone: state.zone, pattern: "HH:mm"), label: label, date: date)
@@ -255,13 +269,21 @@ struct CrewFlightLiveView: View {
         Image(systemName: "airplane").font(.system(size: 15, weight: .semibold)).foregroundStyle(crewAccent)
         Text(state.flightNumber ?? state.flight).font(.system(size: 17, weight: .bold)).layoutPriority(1)
         Text("\(state.departureAirport ?? "—") → \(state.arrivalAirport ?? "—")").font(.system(size: 17, weight: .semibold))
-        Spacer(minLength: 4)
-        Text(CrewSurfaceAlarm.displayDay(state.departureDate)).font(.system(size: 14, weight: .semibold)).opacity(0.8)
+        if let relativeDay {
+          // A time-driven text takes all spare width, so it also does the spacer's job.
+          Text(TimeDataSource<Date>.currentDate, format: relativeDay)
+            .font(.system(size: 14, weight: .bold)).foregroundStyle(crewAccent)
+            .multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+          Spacer(minLength: 4)
+        }
+        Text(CrewSurfaceAlarm.displayDay(state.departureDate, korean: ko)).font(.system(size: 14, weight: .semibold)).opacity(0.8)
+          .layoutPriority(1)
       }
       .lineLimit(1).minimumScaleFactor(0.7)
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)).opacity(0.85)
-        Spacer(minLength: 4)
+          .layoutPriority(1)
         Group {
           if state.date > Date() {
             Text(TimeDataSource<Date>.currentDate,
@@ -271,7 +293,8 @@ struct CrewFlightLiveView: View {
             Text(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
           }
         }
-        .font(.system(size: 22, weight: .bold)).monospacedDigit().multilineTextAlignment(.trailing)
+        .font(.system(size: 22, weight: .bold)).monospacedDigit().multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.locale, Locale(identifier: ko ? "ko_KR" : "en_US"))
       }
       .lineLimit(1).minimumScaleFactor(0.6)
@@ -302,8 +325,8 @@ struct CrewNextAlarmActivity: Widget {
       Group { if context.state.isReminder == true { CrewReminderLiveView(state: context.state, icon: appIcon(size: 45, cornerRadius: 10)) } else {
       CrewFlightLiveView(state: context.state)
       } }
-      .padding(.vertical, 10)
-      .padding(.horizontal, 12)
+      .padding(.vertical, 12)
+      .padding(.horizontal, 16)
       .environment(\.timeZone, TimeZone(identifier: context.state.zone) ?? TimeZone(secondsFromGMT: 0)!)
       .activityBackgroundTint(Color(white: 0.16, opacity: 0.72))
       .activitySystemActionForegroundColor(Color.blue)

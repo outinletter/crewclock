@@ -9,11 +9,14 @@ struct CrewSurfaceAlarm: Codable, Identifiable {
   var date: Date { Date(timeIntervalSince1970: at) }
   var clockText: String { Self.format(date, zone: zone, pattern: "HH:mm") }
   var dayText: String { Self.format(date, zone: zone, pattern: "MM/dd EEE") }
-  static func displayDay(_ value: String?) -> String {
+  /// "12/12 (토)" in Korean, "12/12 Sat" in English.
+  static func displayDay(_ value: String?, korean: Bool) -> String {
     guard let value = value else { return "" }
     let parser = DateFormatter(); parser.locale = Locale(identifier: "en_US_POSIX"); parser.timeZone = TimeZone(secondsFromGMT: 0); parser.dateFormat = "yyyy-MM-dd"
     guard let date = parser.date(from: value) else { return value }
-    return format(date, zone: "UTC", pattern: "MM/dd EEE")
+    let output = DateFormatter(); output.locale = Locale(identifier: korean ? "ko_KR" : "en_US_POSIX")
+    output.timeZone = TimeZone(secondsFromGMT: 0); output.dateFormat = korean ? "MM/dd (E)" : "MM/dd EEE"
+    return output.string(from: date)
   }
   static func format(_ date: Date, zone: String, pattern: String) -> String {
     let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -262,7 +265,7 @@ struct CrewCardHeader: View {
         Text(name).font(.system(size: size * 0.5, weight: .semibold)).tracking(1.5).foregroundStyle(crewAccent).lineLimit(1)
       }
       Spacer(minLength: 0)
-      Text(CrewSurfaceAlarm.displayDay(payload.departureDate)).font(.system(size: size * 0.8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+      Text(CrewSurfaceAlarm.displayDay(payload.departureDate, korean: payload.language != "en")).font(.system(size: size * 0.8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
     }
   }
 }
