@@ -47,6 +47,12 @@ struct CrewPerson: Identifiable {
         return flown.filter { CrewHistory.calendar.component(.year, from: $0.day) == year }.count
     }
 
+    /// Flights already flown together before the one being looked at.
+    func flownBefore(_ current: IFlightDuty?) -> Int {
+        guard let current else { return flown.count }
+        return flown.filter { $0.id != current.id && CrewHistory.isBefore($0, current) }.count
+    }
+
     /// The first of them later than the flight being looked at (or the soonest, with none given).
     func next(after current: IFlightDuty? = nil) -> IFlightDuty? {
         guard let current else { return ahead.first }
@@ -101,12 +107,6 @@ enum CrewHistory {
         }
         for i in sorted.indices where !sorted[i].flown.isEmpty { sorted[i].place = i + 1 }
         return sorted
-    }
-
-    /// "3 flights · 11/20"; nothing for someone not flown with before.
-    static func note(_ person: CrewPerson?) -> String? {
-        guard let person, let last = person.flown.first else { return nil }
-        return "\(LF("%d flights", person.flown.count)) · \(shortDay(last.day))"
     }
 
     /// "11/20", with the year for other years.
@@ -176,7 +176,11 @@ struct CrewRow: View {
     private var next: IFlightDuty? { person?.next(after: current) }
     private var expandable: Bool { person.map { !$0.flown.isEmpty } == true || next != nil }
     private var isOpen: Bool { expandable && openID == crew.id }
-    private var note: String? { CrewHistory.note(person) }
+    /// " (3×)" after the ID when this person was flown with before; nothing otherwise.
+    private var times: String {
+        let n = person?.flownBefore(current) ?? 0
+        return n > 0 ? " " + LF("(%d×)", n) : ""
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -264,13 +268,11 @@ struct CrewRow: View {
     private var compactRow: some View {
         HStack(spacing: 10) {
             badge
-            VStack(alignment: .leading, spacing: 2) {
-                (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-                 + Text("  \(crew.crewId)").font(.subheadline.monospacedDigit()).foregroundColor(Color.ccMuted))
-                    .lineLimit(2)
-                if let note { Text(note).font(.caption.monospacedDigit()).foregroundStyle(Color.ccBlue) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+             + Text("  \(crew.crewId)").font(.subheadline.monospacedDigit()).foregroundColor(Color.ccMuted)
+             + Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color.ccBlue))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             chevron
         }
         .frame(minHeight: 44)
@@ -280,15 +282,14 @@ struct CrewRow: View {
     private var row: some View {
         HStack(spacing: 10) {
             badge
-            VStack(alignment: .leading, spacing: 1) {
-                (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
-                 + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
-                    .fixedSize(horizontal: false, vertical: true)
-                if let note { Text(note).font(.caption).foregroundStyle(Color.ccMuted) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+             + Text(Lang.isKo && crew.localName?.isEmpty == false ? " (\(crew.localName!))" : "").font(.subheadline).foregroundColor(Color.ccMuted))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // "FLY" says nothing new, so only other duty types are named.
             (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
-             + Text(crew.workType.isEmpty ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
+             + Text(times).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color.ccBlue)
+             + Text(crew.workType.isEmpty || crew.workType == "FLY" ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
                 .fixedSize()
             chevron
         }
