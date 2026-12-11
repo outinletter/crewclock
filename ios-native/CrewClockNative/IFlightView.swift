@@ -215,16 +215,37 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
     }
 
-    /// Offset (-1, -2, ...) and first day of the latest finished month not downloaded yet.
-    var nextPastMonth: (offset: Int, start: Date) {
+    /// First day of the month `offset` months from the current one (Seoul).
+    func monthStart(_ offset: Int) -> Date {
         let cal = Self.seoul
-        let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
-        var offset = -1
-        while true {
-            let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
-            if !(cache.pastMonths ?? []).contains(Self.monthKey(start)) { return (offset, start) }
-            offset -= 1
-        }
+        return cal.date(byAdding: .month, value: offset, to: cal.date(from: cal.dateComponents([.year, .month], from: .now))!)!
+    }
+
+    /// Month names are read in Seoul time, so a phone abroad does not show the neighbouring month.
+    func monthName(_ offset: Int, withYear: Bool) -> String {
+        var style = Date.FormatStyle(timeZone: TimeZone(identifier: "Asia/Seoul")!).month(.abbreviated).locale(Lang.displayLocale)
+        if withYear { style = style.year(.twoDigits) }
+        return monthStart(offset).formatted(style)
+    }
+
+    /// The portal's history starts in September 2024; next month is the latest roster.
+    var monthOffsets: [Int] {
+        let cal = Self.seoul
+        let first = cal.date(from: DateComponents(year: 2024, month: 9, day: 1))!
+        let back = cal.dateComponents([.month], from: first, to: monthStart(0)).month ?? 12
+        return Array(-max(1, back)...1)
+    }
+
+    /// A finished month counts once it came through with crew; this and next month once anything is stored.
+    func isSaved(_ offset: Int) -> Bool {
+        let key = Self.monthKey(monthStart(offset))
+        if offset < 0 { return (cache.pastMonths ?? []).contains(key) }
+        return cache.duties.contains { Self.monthKey($0.day) == key }
+    }
+
+    func noteAlreadySaved(_ offset: Int) {
+        failed = false
+        status = LF("%@ already saved", monthName(offset, withYear: true))
     }
 
     /// offsets: 0 = this month, 1 = next month, negative = past months. Replaces only those months in the saved cache.
@@ -242,7 +263,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             for offset in offsets {
                 let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
                 let end = cal.date(byAdding: DateComponents(month: 1, day: -1), to: start)!
-                status = LF("Schedule %@…", start.formatted(.dateTime.month().year().locale(Lang.displayLocale)))
+                status = LF("Schedule %@…", start.formatted(Date.FormatStyle(timeZone: cal.timeZone).month().year().locale(Lang.displayLocale)))
                 let json = try await post("getMySchedule", [
                     "fromDate": Self.stamp(start, cal), "toDate": Self.stamp(end, cal),
                     "timeModeData": ["currentTimeMode": "UTC", "toTimeMode": "LOCAL"],
@@ -280,7 +301,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted())
             save()
             await onImport?(list)
-            let names = ranges.map { $0.lowerBound.formatted(.dateTime.month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
+            let names = ranges.map { $0.lowerBound.formatted(Date.FormatStyle(timeZone: cal.timeZone).month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
             status = LF("Saved %@: %d flights", names, flights.count) + (missing == 0 ? "" : LF(" · crew missing %d", missing))
             note(status)
         } catch {
@@ -476,47 +497,55 @@ private struct IFlightStatusLine: View {
     }
 }
 
+/// One row of months: tap to download, a check marks what is already stored.
 private struct IFlightSyncBar: View {
     let model: IFlightModel
 
-    private func month(_ offset: Int) -> Date { Calendar.current.date(byAdding: .month, value: offset, to: .now) ?? .now }
-
-    private func button(_ title: String, offset: Int, date: Date, active: Bool) -> some View {
-        Button { Task { await model.sync(months: [offset]) } } label: {
-            VStack(spacing: 2) {
-                HStack(spacing: 4) {
-                    if active { ProgressView().controlSize(.mini) }
-                    Text(L(title)).font(.subheadline.weight(.semibold))
-                }
-                Text(date.formatted(.dateTime.year().month(.abbreviated).locale(Lang.displayLocale))).font(.caption)
+    private func chip(_ offset: Int, first: Bool) -> some View {
+        let saved = model.isSaved(offset)
+        let current = offset == 0
+        let final = saved && offset < 0
+        let january = Calendar(identifier: .gregorian).dateComponents(in: TimeZone(identifier: "Asia/Seoul")!, from: model.monthStart(offset)).month == 1
+        let icon = final ? "checkmark" : saved ? "arrow.clockwise" : "arrow.down"
+        return Button {
+            if final { model.noteAlreadySaved(offset) } else { Task { await model.sync(months: [offset]) } }
+        } label: {
+            HStack(spacing: 4) {
+                if model.activeOffset == offset { ProgressView().controlSize(.mini) }
+                else { Image(systemName: icon).font(.caption.weight(.bold)) }
+                Text(model.monthName(offset, withYear: january || first)).font(.subheadline.weight(.semibold))
             }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 36)
+            .foregroundStyle(current ? Color.white : Color.ccBlue)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(current ? Color.ccBlue : saved ? Color.ccBlueSoft : Color.clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.ccBlue.opacity(current || saved ? 0 : 0.45), lineWidth: 1))
+            .contentShape(Capsule())
         }
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .buttonStyle(.plain)
         .disabled(model.syncing)
+        .accessibilityLabel("\(model.monthName(offset, withYear: true)), \(L(saved ? "Saved" : "Not downloaded"))")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 6) {
             if !model.status.isEmpty {
                 Text(L(model.status)).font(.caption).lineLimit(2)
                     .foregroundStyle(model.failed ? Color.orange : Color.ccMuted)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal)
             }
-            Text(L("Import schedule")).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
-            HStack(spacing: 8) {
-                let past = model.nextPastMonth
-                button("Earlier month", offset: past.offset, date: past.start, active: (model.activeOffset ?? 0) < 0)
-                    .buttonStyle(.bordered)
-                button("This Month", offset: 0, date: month(0), active: model.activeOffset == 0)
-                    .buttonStyle(.borderedProminent)
-                button("Next Month", offset: 1, date: month(1), active: model.activeOffset == 1)
-                    .buttonStyle(.bordered)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    let months = model.monthOffsets
+                    ForEach(months, id: \.self) { chip($0, first: $0 == months.first) }
+                }
+                .padding(.horizontal)
             }
+            // Open on the newest months.
+            .defaultScrollAnchor(.trailing)
         }
-        .padding(.horizontal)
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 }

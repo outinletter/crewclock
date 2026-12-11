@@ -76,9 +76,6 @@
 "Name" = "이름";
 "New preparation item" = "새 준비 항목";
 "New timer" = "새 타이머";
-"Next Month" = "다음 달";
-"Earlier month" = "이전 달";
-"Import schedule" = "일정 가져오기";
 "Schedule %@…" = "%@ 일정 받는 중…";
 "Crew %d/%d %@" = "편조 %d/%d %@";
 "Saved %@: %d flights" = "%@ 저장 완료 · 비행 %d편";
@@ -135,7 +132,6 @@
 "System alarms" = "시스템 알람";
 "Tap to choose a date" = "눌러서 날짜 선택";
 "The reminder turns itself off after it has been stopped this many times. 0 = repeat until you turn it off." = "이 횟수만큼 정지하면 리마인더가 자동으로 꺼집니다. 0이면 직접 끌 때까지 반복합니다.";
-"This Month" = "이번 달";
 "Three-letter airport codes separated by commas. The first one is your home time zone." = "공항 코드 3글자를 쉼표로 구분하세요. 첫 번째가 기준 시간대입니다.";
 "Time spent on the activity (e.g. reading). The interval starts counting after this time. 0 = start immediately." = "활동(예: 독서)에 쓰는 시간입니다. 이 시간이 지난 뒤부터 간격을 셉니다. 0이면 바로 시작합니다.";
 "Time zones" = "시간대";
@@ -354,3 +350,6 @@
 "#%d" = "%d위";
 "(%d×)" = "(%d회)";
 "%d×" = "%d회";
+"%@ already saved" = "%@은 이미 저장됨";
+"Saved" = "저장됨";
+"Not downloaded" = "받지 않음";
