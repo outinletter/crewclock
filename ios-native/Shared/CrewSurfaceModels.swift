@@ -251,19 +251,9 @@ struct CrewRule: View {
 struct CrewCardHeader: View {
   let payload: CrewSurfacePayload
   var size: CGFloat = 20
-  var airline = true
-  private var airlineName: String? {
-    let number = (payload.flightNumber ?? payload.flight).uppercased()
-    if number.hasPrefix("KE") { return "KOREAN AIR" }
-    if number.hasPrefix("OZ") { return "ASIANA AIRLINES" }
-    return nil
-  }
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 10) {
       Text(payload.flightNumber ?? payload.flight).font(.system(size: size, weight: .bold)).lineLimit(1).layoutPriority(1)
-      if airline, let name = airlineName {
-        Text(name).font(.system(size: size * 0.5, weight: .semibold)).tracking(1.5).foregroundStyle(crewAccent).lineLimit(1)
-      }
       Spacer(minLength: 0)
       Text(CrewSurfaceAlarm.displayDay(payload.departureDate, korean: payload.language != "en")).font(.system(size: size * 0.8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
     }

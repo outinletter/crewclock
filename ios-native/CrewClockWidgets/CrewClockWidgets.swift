@@ -113,7 +113,7 @@ struct CrewSmallFlightView: View {
   var body: some View {
     CrewCard(padding: 12) {
       VStack(spacing: 4) {
-        CrewCardHeader(payload: payload, size: 14, airline: false)
+        CrewCardHeader(payload: payload, size: 14)
         CrewRule()
         HStack(alignment: .top, spacing: 2) {
           end(payload.departureAirport, payload.departureTime, .leading)
