@@ -72,6 +72,8 @@ struct IFlightCache: Codable {
     var syncedAt: Date?
     /// Finished months ("yyyy-MM", Seoul) already downloaded with crew; they are final and not requested again.
     var pastMonths: [String]? = nil
+    /// Every month downloaded at least once, including ones that came back empty.
+    var fetched: [String]? = nil
 }
 
 @MainActor @Observable
@@ -240,7 +242,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     func isSaved(_ offset: Int) -> Bool {
         let key = Self.monthKey(monthStart(offset))
         if offset < 0 { return (cache.pastMonths ?? []).contains(key) }
-        return cache.duties.contains { Self.monthKey($0.day) == key }
+        return (cache.fetched ?? []).contains(key) || cache.duties.contains { Self.monthKey($0.day) == key }
     }
 
     func noteAlreadySaved(_ offset: Int) {
@@ -298,7 +300,8 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             // Months that are over and came through completely are not downloaded again.
             var pastMonths = Set(cache.pastMonths ?? [])
             if missing == 0 { for r in ranges where r.upperBound < today { pastMonths.insert(Self.monthKey(r.lowerBound)) } }
-            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted())
+            let fetched = Set(cache.fetched ?? []).union(ranges.map { Self.monthKey($0.lowerBound) })
+            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted(), fetched: fetched.sorted())
             save()
             await onImport?(list)
             let names = ranges.map { $0.lowerBound.formatted(Date.FormatStyle(timeZone: cal.timeZone).month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
@@ -510,17 +513,19 @@ private struct IFlightSyncBar: View {
         return Button {
             if final { model.noteAlreadySaved(offset) } else { Task { await model.sync(months: [offset]) } }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 if model.activeOffset == offset { ProgressView().controlSize(.mini) }
-                else { Image(systemName: icon).font(.caption.weight(.bold)) }
-                Text(model.monthName(offset, withYear: january || first)).font(.subheadline.weight(.semibold))
+                else { Image(systemName: icon).font(.caption2.weight(.bold)).foregroundStyle(current ? Color.white : saved ? Color.ccBlue : Color.ccMuted) }
+                Text(model.monthName(offset, withYear: january || first)).font(.footnote.weight(.semibold))
             }
-            .foregroundStyle(current ? Color.white : Color.ccBlue)
-            .padding(.horizontal, 12)
+            .foregroundStyle(current ? Color.white : saved ? Color.ccInk : Color.ccMuted)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .background(current ? Color.ccBlue : saved ? Color.ccBlueSoft.opacity(0.6) : Color.ccCard, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.ccMuted.opacity(current || saved ? 0 : 0.25), lineWidth: 1))
+            // Small chip, full-size touch area.
             .frame(minHeight: 44)
-            .background(current ? Color.ccBlue : saved ? Color.ccBlueSoft : Color.clear, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.ccBlue.opacity(current || saved ? 0 : 0.45), lineWidth: 1))
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.syncing)
@@ -528,14 +533,14 @@ private struct IFlightSyncBar: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 2) {
             if !model.status.isEmpty {
                 Text(L(model.status)).font(.caption).lineLimit(2)
                     .foregroundStyle(model.failed ? Color.orange : Color.ccMuted)
                     .padding(.horizontal)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     let months = model.monthOffsets
                     ForEach(months, id: \.self) { chip($0, first: $0 == months.first) }
                 }
@@ -544,7 +549,7 @@ private struct IFlightSyncBar: View {
             // Open on the newest months.
             .defaultScrollAnchor(.trailing)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity)
         .background(.bar)
     }
