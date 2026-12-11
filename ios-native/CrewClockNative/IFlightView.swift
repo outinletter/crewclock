@@ -542,6 +542,7 @@ private struct IFlightCard: View {
     let foldable: Bool
     let searching: Bool
     @State private var expanded = false
+    @State private var openCrew: String?
     @Environment(AppStore.self) private var store
 
     private var me: IFlightCrew? { duty.crew.first { $0.crewId == ownID } }
@@ -628,7 +629,7 @@ private struct IFlightCard: View {
                 if let title { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted) }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
                     if i > 0 { Rectangle().fill(Color.ccMuted.opacity(0.2)).frame(height: 1) }
-                    CrewRow(crew: c, note: CrewHistory.note(history[c.crewId]), compact: true)
+                    CrewRow(crew: c, person: history[c.crewId], currentID: duty.id, openID: $openCrew, compact: true)
                 }
             }
         }

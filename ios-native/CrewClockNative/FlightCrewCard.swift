@@ -17,12 +17,13 @@ extension IFlightModel {
     }
 
     /// Crew saved by the iFlight sync for this flight, if any (read-only, from the on-device cache).
-    @MainActor static func savedCrew(for flight: Flight) -> [IFlightCrew] {
-        let cache = IFlightModel.loadCache()
-        return cache.duties.first { d in
+    @MainActor static func savedCrew(for flight: Flight) -> [IFlightCrew] { savedDuty(for: flight)?.crew ?? [] }
+
+    @MainActor static func savedDuty(for flight: Flight) -> IFlightDuty? {
+        IFlightModel.loadCache().duties.first { d in
             d.isFlight && d.code.replacingOccurrences(of: " ", with: "") == flight.number.replacingOccurrences(of: " ", with: "")
                 && abs(d.day.timeIntervalSince(flight.departure)) < 36 * 3600
-        }?.crew ?? []
+        }
     }
 }
 
@@ -96,8 +97,10 @@ enum CrewHistory {
 /// Crew list inside the flight card area; hidden when no crew has been synced.
 struct FlightCrewCard: View {
     let flight: Flight
+    @State private var openID: String?
     var body: some View {
-        let crew = IFlightModel.savedCrew(for: flight)
+        let duty = IFlightModel.savedDuty(for: flight)
+        let crew = duty?.crew ?? []
         if !crew.isEmpty {
             let cache = IFlightModel.loadCache().duties
             let own = CrewHistory.ownID(cache)
@@ -108,7 +111,8 @@ struct FlightCrewCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
                             if i > 0 { Divider() }
-                            CrewRow(crew: c, note: c.crewId == own ? nil : note(history[c.crewId])).padding(.vertical, 3)
+                            CrewRow(crew: c, person: c.crewId == own ? nil : history[c.crewId], currentID: duty?.id, openID: $openID)
+                                .padding(.vertical, 3)
                         }
                     }
                 }
@@ -117,29 +121,68 @@ struct FlightCrewCard: View {
     }
 }
 
-extension FlightCrewCard {
-    private func note(_ person: CrewPerson?) -> String? { CrewHistory.note(person) }
-}
-
-/// One crew line: position badge, name (with Korean name when synced), right-aligned ID and duty type.
+/// One crew line. Tapping it unfolds the shared history underneath; one line per card is open at a time.
 struct CrewRow: View {
     let crew: IFlightCrew
-    /// History with this person, shown under the name.
-    var note: String? = nil
-    /// One-line form for the iFlight list: history on the right, no employee ID or duty type.
+    var person: CrewPerson? = nil
+    /// The flight this list belongs to, so it is not offered as the "next" one.
+    var currentID: String? = nil
+    @Binding var openID: String?
+    /// One-line form for the iFlight list: ID next to the name, history on the right.
     var compact = false
-    @State private var showingHistory = false
+    @State private var showingAll = false
+
+    private var next: IFlightDuty? { person?.upcoming.flatMap { $0.id == currentID ? nil : $0 } }
+    private var expandable: Bool { person.map { !$0.flown.isEmpty } == true || next != nil }
+    private var isOpen: Bool { expandable && openID == crew.id }
+    private var note: String? { CrewHistory.note(person) }
+
     var body: some View {
-        Button { showingHistory = true } label: { if compact { compactRow } else { row } }
-            .buttonStyle(.borderless)
-            .accessibilityHint(L("Crew history"))
-            .sheet(isPresented: $showingHistory) {
-                NavigationStack {
-                    CrewHistoryView(crewID: crew.crewId, name: crew.name)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { showingHistory = false } } }
-                }
-                .presentationDragIndicator(.visible)
+        VStack(alignment: .leading, spacing: 4) {
+            if expandable {
+                Button {
+                    withAnimation { openID = isOpen ? nil : crew.id; showingAll = false }
+                } label: { line }
+                    .buttonStyle(.borderless)
+                    .accessibilityHint(L("Crew history"))
+            } else {
+                line
             }
+            if isOpen { history }
+        }
+        .sensoryFeedback(.selection, trigger: isOpen)
+    }
+
+    @ViewBuilder private var line: some View {
+        if compact { compactRow } else { row }
+    }
+
+    private var history: some View {
+        let flown = person?.flown ?? []
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(showingAll ? flown : Array(flown.prefix(3))) { d in
+                HStack(spacing: 10) {
+                    Text(CrewHistory.shortDay(d.day)).monospacedDigit().frame(width: 64, alignment: .leading)
+                    Text(d.code).fontWeight(.semibold)
+                    Spacer(minLength: 4)
+                    if let leg = d.legTimes { Text("\(leg.from) → \(leg.to)").monospaced() }
+                }
+            }
+            if flown.count > 3 && !showingAll {
+                Button { withAnimation { showingAll = true } } label: {
+                    Text(LF("View all %d", flown.count)).fontWeight(.semibold)
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            }
+            if let next { Text("\(L("Next together")) \(CrewHistory.shortDay(next.day)) · \(next.code)").foregroundStyle(Color.ccBlue) }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.ccInk)
+        .padding(10)
+        .background(Color.ccBlueSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.leading, 50)
+        .padding(.bottom, 6)
     }
 
     private var badge: some View {
@@ -150,13 +193,22 @@ struct CrewRow: View {
             .foregroundStyle(Color.ccBlue)
     }
 
+    private var chevron: some View {
+        Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+            .font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+            .frame(width: 14)
+            .opacity(expandable ? 1 : 0)
+            .accessibilityHidden(true)
+    }
+
     private var compactRow: some View {
         HStack(spacing: 10) {
             badge
-            Text(crew.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ccInk)
+            (Text(crew.name).font(.subheadline.weight(.semibold)).foregroundColor(Color.ccInk)
+             + Text("  \(crew.crewId)").font(.caption.monospacedDigit()).foregroundColor(Color.ccMuted))
                 .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             if let note { Text(note).font(.caption.monospacedDigit()).foregroundStyle(Color.ccMuted).fixedSize() }
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted)
+            chevron
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -175,6 +227,7 @@ struct CrewRow: View {
             (Text(crew.crewId).font(.subheadline.monospacedDigit()).foregroundColor(Color.ccInk)
              + Text(crew.workType.isEmpty ? "" : " (\(crew.workType))").font(.caption).foregroundColor(Color.ccMuted))
                 .fixedSize()
+            chevron
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
