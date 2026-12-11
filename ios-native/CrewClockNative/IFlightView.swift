@@ -523,7 +523,7 @@ private struct IFlightSyncBar: View {
 
 private struct IFlightCard: View {
     let duty: IFlightDuty
-    /// The user's own crew ID, left out of the list.
+    /// The user's own crew ID, for the position badge next to the flight number.
     let ownID: String?
     let history: [String: CrewPerson]
     /// Past flights keep their crew folded until tapped (or while searching).
@@ -538,7 +538,7 @@ private struct IFlightCard: View {
 
     private func crew(operating: Bool) -> [IFlightCrew] {
         func order(_ c: IFlightCrew) -> String { c.pic.hasPrefix("P") ? "0" + c.pic : c.pic.hasPrefix("F") ? "1" + c.pic : "2" }
-        return duty.crew.filter { ($0.workType == "FLY") == operating && $0.crewId != ownID }
+        return duty.crew.filter { ($0.workType == "FLY") == operating }
             .enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element)
     }
 
