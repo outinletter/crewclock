@@ -106,13 +106,17 @@ struct CrewBarNode: Hashable { var time: String; var label: String; var date: Da
 
 extension CrewBarNode {
   /// Four slots shared by the widget, Briefing and Roster: two of the user's reminders, show-up and departure.
-  /// Boarding is left off the bar (its alarm still rings). Without a show-up time a third reminder takes its place.
+  /// Boarding joins the bar once show-up has passed, even when its alarm is off; it takes one reminder slot.
+  /// Without a show-up time a third reminder takes show-up's place and boarding stays off the bar.
   static func slots(reminders: [CrewBarNode], showUp: CrewBarNode?, departure: CrewBarNode?, now: Date) -> [CrewBarNode] {
-    let mine = reminders.filter { !$0.label.contains("탑승") && !$0.label.localizedCaseInsensitiveContains("boarding") }.sorted { $0.date < $1.date }
-    let count = showUp == nil ? 3 : 2
+    func isBoarding(_ n: CrewBarNode) -> Bool { n.label.contains("탑승") || n.label.localizedCaseInsensitiveContains("boarding") }
+    let mine = reminders.filter { !isBoarding($0) }.sorted { $0.date < $1.date }
+    let reported = showUp.map { $0.date <= now } ?? false
+    let boarding = reported ? reminders.filter(isBoarding).min { $0.date < $1.date } : nil
+    let count = (showUp == nil ? 3 : 2) - (boarding == nil ? 0 : 1)
     let ahead = mine.filter { $0.date > now }.prefix(count)
     let behind = mine.filter { $0.date <= now }.suffix(count - ahead.count)
-    return (Array(behind) + Array(ahead) + [showUp, departure].compactMap { $0 }).sorted { $0.date < $1.date }
+    return (Array(behind) + Array(ahead) + [showUp, boarding, departure].compactMap { $0 }).sorted { $0.date < $1.date }
   }
 }
 
@@ -130,7 +134,7 @@ struct CrewStepBar: View {
 
   /// Short forms of the built-in English reminder names, so they fit under the bar. Custom names are left as typed.
   private func short(_ label: String) -> String {
-    ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Departure": "Depart",
+    ["Prepare for Duty": "Prep", "Depart for Airport": "To Airport", "Departure": "Depart", "Boarding time": "Boarding",
      "Arrival": "Arrive", "Wake Up (Overseas)": "Wake Up", "Hotel Checkout": "Checkout"][label] ?? label
   }
 
