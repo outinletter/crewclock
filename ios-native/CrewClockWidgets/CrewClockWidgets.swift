@@ -299,6 +299,7 @@ struct CrewFlightLiveView: View {
         CrewStepBar(nodes: nodes(now: ctx.date), now: ctx.date, silent: Set(state.silent ?? []),
                     tint: Color.primary, accent: crewAccent, timeSize: 15, labelSize: 12, gap: 3)
       }
+      .padding(.horizontal, 12)
     }
     // Time-driven texts follow the view's locale, not the format's: without this they use the phone's language.
     .environment(\.locale, Locale(identifier: ko ? "ko_KR" : "en_US"))
