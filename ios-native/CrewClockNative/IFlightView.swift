@@ -635,7 +635,7 @@ private struct IFlightCard: View {
                 if let title { Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ccMuted) }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
                     if i > 0 { rule.padding(.leading, 50) }
-                    CrewRow(crew: c, person: history[c.crewId], currentID: duty.id, openID: $openCrew, compact: true)
+                    CrewRow(crew: c, person: history[c.crewId], current: duty, openID: $openCrew, compact: true)
                 }
             }
         }

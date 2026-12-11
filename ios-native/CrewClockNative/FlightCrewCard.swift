@@ -36,8 +36,14 @@ struct CrewPerson: Identifiable {
     var rank: String
     /// Flights already flown together, newest first.
     var flown: [IFlightDuty] = []
-    /// The next flight with this person, if one is saved.
-    var upcoming: IFlightDuty?
+    /// Saved flights still to come with this person, soonest first.
+    var ahead: [IFlightDuty] = []
+
+    /// The first of them later than the flight being looked at (or the soonest, with none given).
+    func next(after current: IFlightDuty? = nil) -> IFlightDuty? {
+        guard let current else { return ahead.first }
+        return ahead.first { $0.id != current.id && CrewHistory.isBefore(current, $0) }
+    }
 }
 
 enum CrewHistory {
@@ -45,6 +51,15 @@ enum CrewHistory {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "Asia/Seoul")!
         return c
+    }
+
+    /// Order of two flights: by day, then departure time for legs on the same day.
+    static func isBefore(_ a: IFlightDuty, _ b: IFlightDuty) -> Bool {
+        func time(_ d: IFlightDuty) -> Int {
+            let t = (d.legTimes?.departs ?? "").split(separator: ":").compactMap { Int($0) }
+            return t.count == 2 ? t[0] * 60 + t[1] : 0
+        }
+        return a.day != b.day ? a.day < b.day : time(a) < time(b)
     }
 
     /// The user is the one on (nearly) every saved crew list.
@@ -61,12 +76,12 @@ enum CrewHistory {
         let own = ownID(duties)
         let today = calendar.startOfDay(for: now)
         var out: [String: CrewPerson] = [:]
-        for d in duties.sorted(by: { $0.day < $1.day }) where d.isFlight {
+        for d in duties.sorted(by: isBefore) where d.isFlight {
             var seen = Set<String>()
             for m in d.crew where !m.crewId.isEmpty && m.crewId != own && seen.insert(m.crewId).inserted {
                 var p = out[m.crewId] ?? CrewPerson(id: m.crewId, name: m.name, rank: m.rank)
                 p.name = m.name; p.rank = m.rank
-                if d.day >= today { if p.upcoming == nil { p.upcoming = d } }
+                if d.day >= today { p.ahead.append(d) }
                 else if since.map({ d.day >= $0 }) ?? true { p.flown.insert(d, at: 0) }
                 out[m.crewId] = p
             }
@@ -111,7 +126,7 @@ struct FlightCrewCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(crew.enumerated()), id: \.element.id) { i, c in
                             if i > 0 { Divider() }
-                            CrewRow(crew: c, person: c.crewId == own ? nil : history[c.crewId], currentID: duty?.id, openID: $openID)
+                            CrewRow(crew: c, person: c.crewId == own ? nil : history[c.crewId], current: duty, openID: $openID)
                                 .padding(.vertical, 3)
                         }
                     }
@@ -125,14 +140,14 @@ struct FlightCrewCard: View {
 struct CrewRow: View {
     let crew: IFlightCrew
     var person: CrewPerson? = nil
-    /// The flight this list belongs to, so it is not offered as the "next" one.
-    var currentID: String? = nil
+    /// The flight this list belongs to: "next together" means after this one.
+    var current: IFlightDuty? = nil
     @Binding var openID: String?
     /// Form for the iFlight list: ID next to the name, history under it.
     var compact = false
     @State private var showingAll = false
 
-    private var next: IFlightDuty? { person?.upcoming.flatMap { $0.id == currentID ? nil : $0 } }
+    private var next: IFlightDuty? { person?.next(after: current) }
     private var expandable: Bool { person.map { !$0.flown.isEmpty } == true || next != nil }
     private var isOpen: Bool { expandable && openID == crew.id }
     private var note: String? { CrewHistory.note(person) }
@@ -249,7 +264,7 @@ struct CrewHistoryView: View {
                 LabeledContent(L("Employee ID"), value: crewID)
                 LabeledContent(L("Flown together"), value: LF("%d flights", person?.flown.count ?? 0))
                 if let last = person?.flown.first { LabeledContent(L("Last flown"), value: "\(CrewHistory.shortDay(last.day)) · \(last.code)") }
-                if let next = person?.upcoming { LabeledContent(L("Next together"), value: "\(CrewHistory.shortDay(next.day)) · \(next.code)") }
+                if let next = person?.next() { LabeledContent(L("Next together"), value: "\(CrewHistory.shortDay(next.day)) · \(next.code)") }
             }
             if let flown = person?.flown, !flown.isEmpty {
                 Section(L("Flights")) {
