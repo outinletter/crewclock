@@ -210,6 +210,8 @@ struct CrewNextAlarmAttributes: ActivityAttributes {
     /// Reminders on the bar that will not ring.
     var silent: [Date]? = nil
     var language: String? = nil
+    /// Every reminder has passed: the card counts down to arrival until one hour after it.
+    var arrivalHold: Bool? = nil
   }
   var alarmID: String
 }

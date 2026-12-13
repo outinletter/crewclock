@@ -258,7 +258,7 @@ struct CrewFlightLiveView: View {
       ? Text(TimeDataSource<Date>.currentDate,
              format: SystemFormatStyle.DateOffset(to: state.date, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never)
                .locale(Locale(identifier: ko ? "ko_KR" : "en_US")))
-      : Text(CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
+      : Text(state.arrivalHold == true ? state.arrivalTime ?? "—" : CrewSurfaceAlarm.format(state.date, zone: state.zone, pattern: "HH:mm"))
   }
 
   private func nodes(now: Date) -> [CrewBarNode] {
@@ -291,7 +291,7 @@ struct CrewFlightLiveView: View {
       }
       .lineLimit(1).minimumScaleFactor(0.7)
       // One text, so the label and the countdown are centred together.
-      Text("\(Text(ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)))  \(countdown.font(.system(size: 22, weight: .bold)).monospacedDigit())")
+      Text("\(Text(state.arrivalHold == true && state.date <= Date() ? state.label : ko ? "\(state.label)까지" : "Until \(state.label)").font(.system(size: 15, weight: .medium)))  \(countdown.font(.system(size: 22, weight: .bold)).monospacedDigit())")
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, alignment: .center)
         .lineLimit(1).minimumScaleFactor(0.6)
@@ -331,35 +331,41 @@ struct CrewNextAlarmActivity: Widget {
       .activityBackgroundTint(Color(white: 0.16, opacity: 0.72))
       .activitySystemActionForegroundColor(Color.blue)
     } dynamicIsland: { context in
-      DynamicIsland {
+      // While held for the flight, the clock shown is the arrival time at the destination.
+      let clock = context.state.arrivalHold == true ? context.state.arrivalTime ?? "—"
+        : CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")
+      return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          appIcon(size: 30, cornerRadius: 7)
+          appIcon(size: 22, cornerRadius: 5)
         }
-        DynamicIslandExpandedRegion(.trailing) { Text(CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")).environment(\.timeZone, TimeZone(identifier: context.state.zone) ?? TimeZone(secondsFromGMT: 0)!) }
+        DynamicIslandExpandedRegion(.trailing) { Text(clock).font(.system(size: 13, weight: .semibold)).monospacedDigit() }
         DynamicIslandExpandedRegion(.center) {
-          Text(context.state.flightNumber ?? context.state.flight).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+          Text(context.state.flightNumber ?? context.state.flight).font(.system(size: 13, weight: .semibold)).lineLimit(1)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 3) {
+          VStack(spacing: 1) {
             Text("\(context.state.departureAirport ?? "—") \(context.state.departureTime ?? "—") → \(context.state.arrivalAirport ?? "—") \(context.state.arrivalTime ?? "—")")
-              .font(.system(size: 16, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+              .font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 4) {
               Text(context.state.label).lineLimit(1)
               Text("·")
-              CrewRemainingTime(date: context.state.date)
+              CrewRemainingTime(date: context.state.date, width: 64)
             }
-            .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
           }
         }
       } compactLeading: {
-        appIcon(size: 18, cornerRadius: 4)
+        appIcon(size: 15, cornerRadius: 3.5)
+      } compactTrailing: {
+        Text(clock).font(.system(size: 11, weight: .medium)).monospacedDigit()
+      } minimal: {
+        appIcon(size: 15, cornerRadius: 3.5)
       }
-        compactTrailing: { Text(CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")).environment(\.timeZone, TimeZone(identifier: context.state.zone) ?? TimeZone(secondsFromGMT: 0)!).font(.caption2) }
-        minimal: {
-          appIcon(size: 18, cornerRadius: 4)
-        }
-        .widgetURL(URL(string: "crewclock://alarms"))
-        .keylineTint(Color(red: 0.65, green: 0.81, blue: 0.96))
+      .contentMargins(.horizontal, 2, for: .compactLeading)
+      .contentMargins(.horizontal, 2, for: .compactTrailing)
+      .contentMargins(.all, 8, for: .expanded)
+      .widgetURL(URL(string: "crewclock://alarms"))
+      .keylineTint(Color(red: 0.65, green: 0.81, blue: 0.96))
     }
   }
 }

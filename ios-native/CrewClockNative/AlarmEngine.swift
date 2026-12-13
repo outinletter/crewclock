@@ -422,6 +422,13 @@ struct CrewIntervalStopIntent: LiveActivityIntent {
     }
 }
 
+/// A flight whose reminders have all passed; its Live Activity stays until `end`, one hour after arrival.
+struct LiveHold {
+    let id: String
+    let end: Date
+    let state: CrewNextAlarmAttributes.ContentState
+}
+
 /// Publishes the next alarms to the widget and the Lock Screen Live Activity.
 @MainActor
 final class SurfaceHub {
@@ -435,7 +442,7 @@ final class SurfaceHub {
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: previousDay)!
     }
 
-    func publish(_ payload: CrewSurfacePayload, liveActivity enabled: Bool) async throws {
+    func publish(_ payload: CrewSurfacePayload, liveActivity enabled: Bool, hold: LiveHold? = nil) async throws {
         if let data = try? JSONEncoder().encode(payload) {
             UserDefaults(suiteName: CrewSurfacePayload.group)?.set(data, forKey: CrewSurfacePayload.key)
         }
@@ -450,9 +457,12 @@ final class SurfaceHub {
         let flightStart = flightCandidate.map { displayStart(for: $0) }
         let flightShown = flightStart.map { Date() >= $0 } == true
         let other = upcoming.filter { $0.flightDeparture == nil }.min { $0.at < $1.at }
-        let next: CrewSurfaceAlarm? = flightShown ? flightCandidate : other
+        var next: CrewSurfaceAlarm? = flightShown ? flightCandidate : other
+        // The flight in progress keeps the card unless another reminder rings before it expires.
+        let held = hold.flatMap { h in next.map { $0.date >= h.end } ?? true ? h : nil }
+        if held != nil { next = nil }
         timer?.invalidate()
-        let refresh: Date? = [flightShown ? nil : flightStart, next.map { $0.date.addingTimeInterval(1) }]
+        let refresh: Date? = [flightShown ? nil : flightStart, next.map { $0.date.addingTimeInterval(1) }, held?.end]
             .compactMap { $0 }.filter { $0 > Date() }.min()
         if enabled, let refresh {
             timer = Timer.scheduledTimer(withTimeInterval: refresh.timeIntervalSinceNow, repeats: false) { _ in
@@ -479,17 +489,25 @@ final class SurfaceHub {
             content.language = payload.language
             return content
         }
+        var target: (id: String, state: CrewNextAlarmAttributes.ContentState, stale: Date)?
+        if let held { target = (held.id, held.state, held.end) }
+        else if let next { target = (next.id, state(next), next.date) }
+        if !enabled || !payload.allowed { target = nil }
+        // One card per flight: it is updated in place from reminder to reminder, which also works in the background.
+        var shown = false
         for activity in Activity<CrewNextAlarmAttributes>.activities {
-            if !enabled || !payload.allowed || next?.id != activity.attributes.alarmID {
+            let departure = activity.content.state.flightDeparture
+            if let target, !shown, departure == target.state.flightDeparture,
+               departure != nil || activity.attributes.alarmID == target.id {
+                shown = true
+                await activity.update(ActivityContent(state: target.state, staleDate: target.stale))
+            } else {
                 await activity.end(nil, dismissalPolicy: .immediate)
-            } else if let next {
-                await activity.update(ActivityContent(state: state(next), staleDate: next.date))
             }
         }
-        if enabled, payload.allowed, let next, UIApplication.shared.applicationState == .active,
-           !Activity<CrewNextAlarmAttributes>.activities.contains(where: { $0.attributes.alarmID == next.id }) {
-            _ = try Activity.request(attributes: CrewNextAlarmAttributes(alarmID: next.id),
-                                     content: ActivityContent(state: state(next), staleDate: next.date), pushType: nil)
+        if let target, !shown, UIApplication.shared.applicationState == .active {
+            _ = try Activity.request(attributes: CrewNextAlarmAttributes(alarmID: target.id),
+                                     content: ActivityContent(state: target.state, staleDate: target.stale), pushType: nil)
         }
     }
 }

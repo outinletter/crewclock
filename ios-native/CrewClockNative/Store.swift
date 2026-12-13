@@ -286,8 +286,33 @@ final class AppStore {
             restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
             arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home,
             reportAt: settings.reportMinutes > 0 ? next.map { $0.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 } : nil)
+        // Reminders of a flight are over, but the flight is not: keep its card until one hour after arrival.
+        let held = sortedFlights.last { f in
+            let own = alarms.filter { $0.kind == .flight && $0.flightID == f.id }
+            return own.contains { $0.time <= now } && estimatedEnd(f).addingTimeInterval(3600) > now
+                && !upcoming.contains { $0.flightDeparture == f.departure.timeIntervalSince1970 }
+        }
+        let hold = held.map { f -> LiveHold in
+            let departure = f.departure.timeIntervalSince1970
+            let z = zone(f.from) ?? homeZone
+            var state = CrewNextAlarmAttributes.ContentState(
+                label: L("Arrival"), date: estimatedEnd(f), zone: z, flight: flightLabel(f),
+                flightNumber: f.number, departureDate: Fmt.ymd(f.departure, zone: zone(f.from)),
+                departureAirport: f.from, arrivalAirport: f.to,
+                departureTime: Fmt.time(f.departure, zone: zone(f.from)),
+                arrivalTime: f.arrival.map { Fmt.time($0, zone: zone(f.to)) },
+                flightDeparture: f.departure)
+            state.stops = paused.filter { $0.flightDeparture == departure }.sorted { $0.at < $1.at }
+                .map { CrewTimelineStop(label: $0.label, date: $0.date) }
+                + [CrewTimelineStop(label: L("Departure"), date: f.departure)]
+            state.reportAt = settings.reportMinutes > 0 ? f.departure.addingTimeInterval(-Double(settings.reportMinutes) * 60) : nil
+            state.language = settings.language.rawValue
+            state.isReminder = false
+            state.arrivalHold = true
+            return LiveHold(id: "flight_" + f.id, end: estimatedEnd(f).addingTimeInterval(3600), state: state)
+        }
         do {
-            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity)
+            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity, hold: hold)
             surfaceError = nil
         } catch {
             surfaceError = error.localizedDescription
