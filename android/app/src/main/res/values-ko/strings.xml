@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_small">다음 비행과 알람</string>
+    <string name="widget_medium">노선과 다음 알람</string>
+    <string name="widget_large">비행 카드</string>
+</resources>

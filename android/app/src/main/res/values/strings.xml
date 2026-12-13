@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_small">Next flight and alarm</string>
+    <string name="widget_medium">Route and next alarm</string>
+    <string name="widget_large">Flight card</string>
+</resources>
