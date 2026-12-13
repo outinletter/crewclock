@@ -19,7 +19,7 @@ struct CrewAlarmProvider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<CrewAlarmEntry>) -> Void) {
     let current = read()
     // Re-evaluate at every known alarm expiry, without pretending to reserve another alarm.
-    let moments = (current.payload.alarms + (current.payload.pausedAlarms ?? [])).map(\.date) + [current.payload.reportAt, current.payload.departureAt].compactMap { $0.map { Date(timeIntervalSince1970: $0) } }
+    let moments = (current.payload.alarms + (current.payload.pausedAlarms ?? [])).map(\.date) + [current.payload.reportAt, current.payload.departureAt, current.payload.arrivalAt].compactMap { $0.map { Date(timeIntervalSince1970: $0) } }
     let dates = Set(moments).filter { $0 > Date() }.sorted()
     let entries = [current] + dates.map { CrewAlarmEntry(date: $0.addingTimeInterval(1), payload: current.payload) }
     completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(900))))
@@ -105,8 +105,10 @@ struct CrewSmallFlightView: View {
     if let at = payload.departureAt, Date(timeIntervalSince1970: at) > now {
       return (payload.tr("Departure", "출발"), payload.departureTime ?? "—", "airplane.departure", Date(timeIntervalSince1970: at))
     }
-    if let at = payload.arrivalAt, Date(timeIntervalSince1970: at) > now {
-      return (payload.tr("Arrival", "도착"), payload.arrivalTime ?? "—", "airplane.arrival", Date(timeIntervalSince1970: at))
+    // Also after landing: the finished flight stays on the card for an hour.
+    if let at = payload.arrivalAt, payload.departureAt != nil {
+      let landing = Date(timeIntervalSince1970: at)
+      return (payload.tr("Arrival", "도착"), payload.arrivalTime ?? "—", "airplane.arrival", landing > now ? landing : nil)
     }
     return (payload.tr("Departure", "출발"), payload.departureTime ?? "—", "airplane.departure", nil)
   }

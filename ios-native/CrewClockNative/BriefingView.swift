@@ -126,7 +126,7 @@ struct BriefingView: View {
     }
 
     private func flightPicker(_ f: Flight) -> some View {
-        let list = store.sortedFlights.filter { $0.departure > Date() }
+        let list = store.sortedFlights.filter(store.isShown)
         let idx = list.firstIndex { $0.id == f.id }
         let canPrev = (idx ?? 0) > 0
         let canNext = idx.map { $0 < list.count - 1 } ?? !list.isEmpty

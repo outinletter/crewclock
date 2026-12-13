@@ -125,9 +125,13 @@ final class AppStore {
     var sortedFlights: [Flight] { flights.sorted { $0.departure < $1.departure } }
     func flight(_ id: String?) -> Flight? { flights.first { $0.id == id } }
     var upcomingFlight: Flight? { sortedFlights.first { $0.departure > Date() } }
+    /// A flight stays on the cards until one hour after it arrives.
+    func isShown(_ f: Flight) -> Bool { estimatedEnd(f).addingTimeInterval(3600) > Date() }
+    /// The flight that has departed and is still shown.
+    var currentFlight: Flight? { sortedFlights.last { $0.departure <= Date() && isShown($0) } }
     var briefingFlight: Flight? {
-        if let f = flight(selectedFlightID), f.departure > Date() { return f }
-        return upcomingFlight
+        if let f = flight(selectedFlightID), isShown(f) { return f }
+        return currentFlight ?? upcomingFlight
     }
 
     func flightAlarms(_ f: Flight) -> [AlarmRecord] {
@@ -270,7 +274,7 @@ final class AppStore {
             return CrewSurfaceAlarm(id: a.id, label: L(a.label), at: a.time.timeIntervalSince1970,
                                     zone: f.flatMap { zone($0.from) } ?? homeZone, flightDeparture: f?.departure.timeIntervalSince1970)
         }
-        let next = sortedFlights.last { f in f.departure <= now && estimatedEnd(f) > now } ?? upcomingFlight
+        let next = currentFlight ?? upcomingFlight
         let payload = CrewSurfacePayload(
             updatedAt: now.timeIntervalSince1970, alarms: upcoming, pausedAlarms: paused, aircraft: next.flatMap { IFlightModel.savedAircraft(for: $0) },
             flight: next.map(flightLabel) ?? "", flightNumber: next?.number,
@@ -776,7 +780,7 @@ final class AppStore {
     }
 
     func followUpcomingDay() {
-        guard followUpcoming, let next = upcomingFlight else { return }
+        guard followUpcoming, let next = currentFlight ?? upcomingFlight else { return }
         rosterDay = Fmt.ymd(next.departure, zone: zone(next.from))
     }
 
