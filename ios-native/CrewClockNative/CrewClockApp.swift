@@ -42,6 +42,8 @@ struct CrewClockApp: App {
             .task { await store.start() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await store.refresh() } }
+                // Opening the app again starts from the current flight, not the one looked at before.
+                if phase == .background { store.selectedFlightID = nil }
             }
             .onReceive(NotificationCenter.default.publisher(for: .crewAlarmDismissed)) { _ in
                 Task { await store.refresh() }

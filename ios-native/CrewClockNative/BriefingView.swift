@@ -67,8 +67,10 @@ struct BriefingView: View {
                 if steps.isEmpty {
                     Text("No preparation reminders. Configure them in Settings.").foregroundStyle(Color.ccMuted).plainRow()
                 }
-                Button { addingReminder = true } label: { Label("Add reminder", systemImage: "plus") }.plainRow()
-                Button { delaying = true } label: { Label("Departure delayed…", systemImage: "clock.arrow.circlepath") }.plainRow()
+                if store.isShown(f) {
+                    Button { addingReminder = true } label: { Label("Add reminder", systemImage: "plus") }.plainRow()
+                    Button { delaying = true } label: { Label("Departure delayed…", systemImage: "clock.arrow.circlepath") }.plainRow()
+                }
             } header: {
                 Text("Preparation reminders")
             }
@@ -126,7 +128,9 @@ struct BriefingView: View {
     }
 
     private func flightPicker(_ f: Flight) -> some View {
-        let list = store.sortedFlights.filter(store.isShown)
+        let list = store.sortedFlights
+        // The menu keeps the last ten finished flights; the arrows reach all of them.
+        let menu = list.filter { !store.isShown($0) }.suffix(10) + list.filter(store.isShown)
         let idx = list.firstIndex { $0.id == f.id }
         let canPrev = (idx ?? 0) > 0
         let canNext = idx.map { $0 < list.count - 1 } ?? !list.isEmpty
@@ -139,7 +143,7 @@ struct BriefingView: View {
                 .accessibilityLabel("Previous flight")
             Spacer(minLength: 0)
             Menu {
-                ForEach(list) { option in
+                ForEach(Array(menu)) { option in
                     Button {
                         store.selectedFlightID = option.id
                     } label: {

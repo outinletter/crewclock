@@ -95,6 +95,7 @@ final class AppStore {
     /// Layover at the destination until the next flight leaves from there.
     func layover(after f: Flight) -> (minutes: Int, next: Flight)? {
         guard let arrival = f.arrival,
+              !(settings.codes(domestic: false) + settings.codes(domestic: true)).contains(f.to),
               let next = sortedFlights.first(where: { $0.departure > f.departure }),
               next.from == f.to else { return nil }
         let minutes = Int(next.departure.timeIntervalSince(arrival) / 60)
@@ -119,9 +120,8 @@ final class AppStore {
 
     /// The outstation stay that covers a roster day (yyyy-MM-dd).
     func stay(on day: String) -> Flight? {
-        let bases = Set(settings.codes(domestic: false) + settings.codes(domestic: true))
         return sortedFlights.last { f in
-            guard let arrival = f.arrival, !bases.contains(f.to), let lay = layover(after: f) else { return false }
+            guard let arrival = f.arrival, let lay = layover(after: f) else { return false }
             return Fmt.ymd(arrival, zone: zone(f.to)) <= day && day <= Fmt.ymd(lay.next.departure, zone: zone(lay.next.from))
         }
     }
@@ -152,12 +152,22 @@ final class AppStore {
     var upcomingFlight: Flight? { sortedFlights.first { $0.departure > Date() } }
     /// A flight stays on the cards until one hour after it arrives.
     func isShown(_ f: Flight) -> Bool { estimatedEnd(f).addingTimeInterval(3600) > Date() }
-    /// The flight that has departed and is still shown.
-    var currentFlight: Flight? { sortedFlights.last { $0.departure <= Date() && isShown($0) } }
-    var briefingFlight: Flight? {
-        if let f = flight(selectedFlightID), isShown(f) { return f }
-        return currentFlight ?? upcomingFlight
+    /// The flight on the Briefing card, the widgets and the Live Activity when none is chosen: the one in progress
+    /// (departed, or its reminders have started) unless another flight's reminder rings before it is over.
+    var activeFlight: Flight? {
+        let now = Date()
+        guard let keep = sortedFlights.last(where: { f in
+            isShown(f) && (f.departure <= now || alarms.contains { $0.kind == .flight && $0.flightID == f.id && $0.time <= now })
+        }) else { return upcomingFlight }
+        let ringing = alarms.filter { a in
+            a.kind == .flight && a.time > now && ["scheduled", "alerting"].contains(statuses[a.id]?.state ?? "")
+        }.min { $0.time < $1.time }
+        if let ringing, ringing.flightID != keep.id, ringing.time < estimatedEnd(keep).addingTimeInterval(3600) {
+            return flight(ringing.flightID) ?? keep
+        }
+        return keep
     }
+    var briefingFlight: Flight? { flight(selectedFlightID) ?? activeFlight }
 
     func flightAlarms(_ f: Flight) -> [AlarmRecord] {
         alarms.filter { $0.kind == .flight && $0.flightID == f.id }.sorted { $0.time < $1.time }
@@ -284,7 +294,7 @@ final class AppStore {
         for a in alarms where a.time > now {
             guard let s = statuses[a.id], ["scheduled", "alerting"].contains(s.state) else { continue }
             let f = flight(a.flightID)
-            let z = f.flatMap { zone($0.from) } ?? a.zone ?? homeZone
+            let z = f.flatMap { shown($0.from) } ?? a.zone ?? homeZone
             upcoming.append(CrewSurfaceAlarm(id: a.id, label: L(a.label.isEmpty ? "Personal alarm" : a.label),
                                              at: a.time.timeIntervalSince1970, zone: z,
                                              flightDeparture: a.kind == .flight ? f?.departure.timeIntervalSince1970 : nil))
@@ -297,7 +307,7 @@ final class AppStore {
         let paused: [CrewSurfaceAlarm] = alarms.filter { a in a.kind == .flight && !upcoming.contains { $0.id == a.id } }.map { a in
             let f = flight(a.flightID)
             return CrewSurfaceAlarm(id: a.id, label: L(a.label), at: a.time.timeIntervalSince1970,
-                                    zone: f.flatMap { zone($0.from) } ?? homeZone, flightDeparture: f?.departure.timeIntervalSince1970)
+                                    zone: f.flatMap { shown($0.from) } ?? homeZone, flightDeparture: f?.departure.timeIntervalSince1970)
         }
         // Reminders of a flight are over, but the flight is not: keep its card until one hour after arrival.
         let held = sortedFlights.last { f in
@@ -305,38 +315,32 @@ final class AppStore {
             return own.contains { $0.time <= now } && estimatedEnd(f).addingTimeInterval(3600) > now
                 && !upcoming.contains { $0.flightDeparture == f.departure.timeIntervalSince1970 }
         }
-        // The card and the reminders under it must be the same flight: a finished or flying one stays
-        // unless another flight's reminder rings before its hour after arrival is over.
-        let ringing = upcoming.first { $0.flightDeparture != nil }
         func flightLeaving(_ at: Double) -> Flight? { sortedFlights.first { $0.departure.timeIntervalSince1970 == at } }
-        let keep = (held ?? currentFlight).flatMap { f in
-            ringing.map { $0.date >= estimatedEnd(f).addingTimeInterval(3600) } ?? true ? f : nil
-        }
-        let next = keep ?? ringing?.flightDeparture.flatMap { flightLeaving($0) } ?? upcomingFlight
+        let next = activeFlight
         let payload = CrewSurfacePayload(
             updatedAt: now.timeIntervalSince1970, alarms: upcoming, pausedAlarms: paused, aircraft: next.flatMap { IFlightModel.savedAircraft(for: $0) },
             flight: next.map(flightLabel) ?? "", flightNumber: next?.number,
             departureDate: next.map { Fmt.ymd($0.departure, zone: zone($0.from)) },
             departureAirport: next?.from, arrivalAirport: next?.to,
-            departureTime: next.map { Fmt.time($0.departure, zone: zone($0.from)) },
-            arrivalTime: next.flatMap { f in f.arrival.map { Fmt.time($0, zone: zone(f.to)) } },
+            departureTime: next.map { Fmt.time($0.departure, zone: shown($0.from)) },
+            arrivalTime: next.flatMap { f in f.arrival.map { Fmt.time($0, zone: shown(f.to)) } },
             allowed: AlarmEngine.authorized,
             departureCity: next.flatMap { AirportCoords.city($0.from) }, arrivalCity: next.flatMap { AirportCoords.city($0.to) },
             departureAt: next?.departure.timeIntervalSince1970, arrivalAt: next?.arrival?.timeIntervalSince1970,
             language: settings.language.rawValue,
             departureZone: next.flatMap { shown($0.from) },
             restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
-            arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home,
+            arrivalZone: next.flatMap { shown($0.to) }, homeZone: homeZone, homeCode: home,
             reportAt: settings.reportMinutes > 0 ? next.map { $0.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 } : nil)
         let hold = held.map { f -> LiveHold in
             let departure = f.departure.timeIntervalSince1970
-            let z = zone(f.from) ?? homeZone
+            let z = shown(f.from) ?? homeZone
             var state = CrewNextAlarmAttributes.ContentState(
                 label: L("Arrival"), date: estimatedEnd(f), zone: z, flight: flightLabel(f),
                 flightNumber: f.number, departureDate: Fmt.ymd(f.departure, zone: zone(f.from)),
                 departureAirport: f.from, arrivalAirport: f.to,
-                departureTime: Fmt.time(f.departure, zone: zone(f.from)),
-                arrivalTime: f.arrival.map { Fmt.time($0, zone: zone(f.to)) },
+                departureTime: Fmt.time(f.departure, zone: shown(f.from)),
+                arrivalTime: f.arrival.map { Fmt.time($0, zone: shown(f.to)) },
                 flightDeparture: f.departure)
             state.stops = paused.filter { $0.flightDeparture == departure }.sorted { $0.at < $1.at }
                 .map { CrewTimelineStop(label: $0.label, date: $0.date) }
@@ -354,14 +358,15 @@ final class AppStore {
             p.flight = flightLabel(f); p.flightNumber = f.number
             p.departureDate = Fmt.ymd(f.departure, zone: zone(f.from))
             p.departureAirport = f.from; p.arrivalAirport = f.to
-            p.departureTime = Fmt.time(f.departure, zone: zone(f.from))
-            p.arrivalTime = f.arrival.map { Fmt.time($0, zone: zone(f.to)) }
+            p.departureTime = Fmt.time(f.departure, zone: shown(f.from))
+            p.arrivalTime = f.arrival.map { Fmt.time($0, zone: shown(f.to)) }
             p.departureAt = at
             p.reportAt = settings.reportMinutes > 0 ? at - Double(settings.reportMinutes) * 60 : nil
             return p
         }
         do {
-            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity, hold: hold, header: header)
+            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity, hold: hold, header: header,
+                                               localZone: { flightLeaving($0).flatMap { zone($0.from) } })
             surfaceError = nil
         } catch {
             surfaceError = error.localizedDescription
@@ -825,7 +830,7 @@ final class AppStore {
     }
 
     func followUpcomingDay() {
-        guard followUpcoming, let next = currentFlight ?? upcomingFlight else { return }
+        guard followUpcoming, let next = activeFlight else { return }
         rosterDay = Fmt.ymd(next.departure, zone: zone(next.from))
     }
 

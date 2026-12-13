@@ -435,15 +435,16 @@ final class SurfaceHub {
     static let shared = SurfaceHub()
     private var timer: Timer?
 
-    private func displayStart(for alarm: CrewSurfaceAlarm) -> Date {
+    private func displayStart(for alarm: CrewSurfaceAlarm, zone: String) -> Date {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: alarm.zone) ?? TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = TimeZone(identifier: zone) ?? TimeZone(secondsFromGMT: 0)!
         let previousDay = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: alarm.date))!
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: previousDay)!
     }
 
     func publish(_ payload: CrewSurfacePayload, liveActivity enabled: Bool, hold: LiveHold? = nil,
-                 header: (Double) -> CrewSurfacePayload? = { _ in nil }) async throws {
+                 header: (Double) -> CrewSurfacePayload? = { _ in nil },
+                 localZone: (Double) -> String? = { _ in nil }) async throws {
         if let data = try? JSONEncoder().encode(payload) {
             UserDefaults(suiteName: CrewSurfacePayload.group)?.set(data, forKey: CrewSurfacePayload.key)
         }
@@ -455,7 +456,8 @@ final class SurfaceHub {
         // Flight alarms appear from 09:00 the day before; reminders and personal alarms show immediately.
         // A flight whose window has not opened yet must not hide a reminder that is already running.
         let flightCandidate = upcoming.filter { $0.flightDeparture != nil }.min { $0.at < $1.at }
-        let flightStart = flightCandidate.map { displayStart(for: $0) }
+        // 09:00 at the departure airport, also when times are shown in UTC.
+        let flightStart = flightCandidate.map { displayStart(for: $0, zone: $0.flightDeparture.flatMap(localZone) ?? $0.zone) }
         let flightShown = flightStart.map { Date() >= $0 } == true
         let other = upcoming.filter { $0.flightDeparture == nil }.min { $0.at < $1.at }
         var next: CrewSurfaceAlarm? = flightShown ? flightCandidate : other
