@@ -274,7 +274,20 @@ final class AppStore {
             return CrewSurfaceAlarm(id: a.id, label: L(a.label), at: a.time.timeIntervalSince1970,
                                     zone: f.flatMap { zone($0.from) } ?? homeZone, flightDeparture: f?.departure.timeIntervalSince1970)
         }
-        let next = currentFlight ?? upcomingFlight
+        // Reminders of a flight are over, but the flight is not: keep its card until one hour after arrival.
+        let held = sortedFlights.last { f in
+            let own = alarms.filter { $0.kind == .flight && $0.flightID == f.id }
+            return own.contains { $0.time <= now } && estimatedEnd(f).addingTimeInterval(3600) > now
+                && !upcoming.contains { $0.flightDeparture == f.departure.timeIntervalSince1970 }
+        }
+        // The card and the reminders under it must be the same flight: a finished or flying one stays
+        // unless another flight's reminder rings before its hour after arrival is over.
+        let ringing = upcoming.first { $0.flightDeparture != nil }
+        func flightLeaving(_ at: Double) -> Flight? { sortedFlights.first { $0.departure.timeIntervalSince1970 == at } }
+        let keep = (held ?? currentFlight).flatMap { f in
+            ringing.map { $0.date >= estimatedEnd(f).addingTimeInterval(3600) } ?? true ? f : nil
+        }
+        let next = keep ?? ringing?.flightDeparture.flatMap { flightLeaving($0) } ?? upcomingFlight
         let payload = CrewSurfacePayload(
             updatedAt: now.timeIntervalSince1970, alarms: upcoming, pausedAlarms: paused, aircraft: next.flatMap { IFlightModel.savedAircraft(for: $0) },
             flight: next.map(flightLabel) ?? "", flightNumber: next?.number,
@@ -290,12 +303,6 @@ final class AppStore {
             restLine: next.flatMap(restLine), crewLines: next.flatMap(crewLines),
             arrivalZone: next.flatMap { zone($0.to) }, homeZone: homeZone, homeCode: home,
             reportAt: settings.reportMinutes > 0 ? next.map { $0.departure.timeIntervalSince1970 - Double(settings.reportMinutes) * 60 } : nil)
-        // Reminders of a flight are over, but the flight is not: keep its card until one hour after arrival.
-        let held = sortedFlights.last { f in
-            let own = alarms.filter { $0.kind == .flight && $0.flightID == f.id }
-            return own.contains { $0.time <= now } && estimatedEnd(f).addingTimeInterval(3600) > now
-                && !upcoming.contains { $0.flightDeparture == f.departure.timeIntervalSince1970 }
-        }
         let hold = held.map { f -> LiveHold in
             let departure = f.departure.timeIntervalSince1970
             let z = zone(f.from) ?? homeZone
@@ -315,8 +322,21 @@ final class AppStore {
             state.arrivalHold = true
             return LiveHold(id: "flight_" + f.id, end: estimatedEnd(f).addingTimeInterval(3600), state: state)
         }
+        /// The header of a reminder belonging to another flight than the card's.
+        func header(departing at: Double) -> CrewSurfacePayload? {
+            guard let f = flightLeaving(at) else { return nil }
+            var p = payload
+            p.flight = flightLabel(f); p.flightNumber = f.number
+            p.departureDate = Fmt.ymd(f.departure, zone: zone(f.from))
+            p.departureAirport = f.from; p.arrivalAirport = f.to
+            p.departureTime = Fmt.time(f.departure, zone: zone(f.from))
+            p.arrivalTime = f.arrival.map { Fmt.time($0, zone: zone(f.to)) }
+            p.departureAt = at
+            p.reportAt = settings.reportMinutes > 0 ? at - Double(settings.reportMinutes) * 60 : nil
+            return p
+        }
         do {
-            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity, hold: hold)
+            try await SurfaceHub.shared.publish(payload, liveActivity: settings.liveActivity, hold: hold, header: header)
             surfaceError = nil
         } catch {
             surfaceError = error.localizedDescription

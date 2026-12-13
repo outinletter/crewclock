@@ -442,7 +442,8 @@ final class SurfaceHub {
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: previousDay)!
     }
 
-    func publish(_ payload: CrewSurfacePayload, liveActivity enabled: Bool, hold: LiveHold? = nil) async throws {
+    func publish(_ payload: CrewSurfacePayload, liveActivity enabled: Bool, hold: LiveHold? = nil,
+                 header: (Double) -> CrewSurfacePayload? = { _ in nil }) async throws {
         if let data = try? JSONEncoder().encode(payload) {
             UserDefaults(suiteName: CrewSurfacePayload.group)?.set(data, forKey: CrewSurfacePayload.key)
         }
@@ -470,10 +471,11 @@ final class SurfaceHub {
             }
         }
         func state(_ alarm: CrewSurfaceAlarm) -> CrewNextAlarmAttributes.ContentState {
-            var content = CrewNextAlarmAttributes.ContentState(label: alarm.label, date: alarm.date, zone: alarm.zone, flight: payload.flight,
-                  flightNumber: payload.flightNumber, departureDate: payload.departureDate,
-                  departureAirport: payload.departureAirport, arrivalAirport: payload.arrivalAirport,
-                  departureTime: payload.departureTime, arrivalTime: payload.arrivalTime,
+            let info = alarm.flightDeparture.flatMap(header) ?? payload
+            var content = CrewNextAlarmAttributes.ContentState(label: alarm.label, date: alarm.date, zone: alarm.zone, flight: info.flight,
+                  flightNumber: info.flightNumber, departureDate: info.departureDate,
+                  departureAirport: info.departureAirport, arrivalAirport: info.arrivalAirport,
+                  departureTime: info.departureTime, arrivalTime: info.arrivalTime,
                   flightDeparture: alarm.flightDeparture.map(Date.init(timeIntervalSince1970:)),
                   totalSeconds: alarm.totalSeconds,
                   stops: alarm.flightDeparture.map { dep in
@@ -482,8 +484,8 @@ final class SurfaceHub {
                           + [CrewTimelineStop(label: L("Departure"), date: Date(timeIntervalSince1970: dep))]
                   },
                   isReminder: alarm.flightDeparture == nil)
-            if let dep = alarm.flightDeparture, abs(dep - (payload.departureAt ?? 0)) < 60 {
-                content.reportAt = payload.reportAt.map(Date.init(timeIntervalSince1970:))
+            if let dep = alarm.flightDeparture, abs(dep - (info.departureAt ?? 0)) < 60 {
+                content.reportAt = info.reportAt.map(Date.init(timeIntervalSince1970:))
             }
             content.silent = (payload.pausedAlarms ?? []).map(\.date)
             content.language = payload.language

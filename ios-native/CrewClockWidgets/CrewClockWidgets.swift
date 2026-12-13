@@ -26,7 +26,13 @@ struct CrewAlarmProvider: TimelineProvider {
   }
   private func read() -> CrewAlarmEntry {
     let data = UserDefaults(suiteName: CrewSurfacePayload.group)?.data(forKey: CrewSurfacePayload.key)
-    let payload = data.flatMap { try? JSONDecoder().decode(CrewSurfacePayload.self, from: $0) } ?? .empty
+    var payload = data.flatMap { try? JSONDecoder().decode(CrewSurfacePayload.self, from: $0) } ?? .empty
+    // Another flight's reminder under this flight's header would read as this flight's.
+    if let departure = payload.departureAt {
+      let other: (CrewSurfaceAlarm) -> Bool = { a in a.flightDeparture.map { abs($0 - departure) >= 60 } ?? false }
+      payload.alarms.removeAll(where: other)
+      payload.pausedAlarms?.removeAll(where: other)
+    }
     return .init(date: Date(), payload: payload)
   }
 }
