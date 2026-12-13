@@ -571,9 +571,7 @@ private struct IFlightCard: View {
     private var showsCrew: Bool { !foldable || expanded || searching }
 
     private func crew(operating: Bool) -> [IFlightCrew] {
-        func order(_ c: IFlightCrew) -> String { c.pic.hasPrefix("P") ? "0" + c.pic : c.pic.hasPrefix("F") ? "1" + c.pic : "2" }
-        return duty.crew.filter { ($0.workType == "FLY") == operating }
-            .enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element)
+        duty.crew.filter { ($0.workType == "FLY") == operating }.byPosition
     }
 
     private var routeText: String {

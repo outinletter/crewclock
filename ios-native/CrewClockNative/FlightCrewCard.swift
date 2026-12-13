@@ -27,6 +27,19 @@ extension IFlightModel {
     }
 }
 
+extension Array where Element == IFlightCrew {
+    /// P1, P2, then F1, F2, then everyone else; positioning crew after the operating crew. Ties keep the portal's order.
+    var byPosition: [IFlightCrew] {
+        func key(_ c: IFlightCrew) -> (Int, Int, String) {
+            (c.workType.isEmpty || c.workType == "FLY" ? 0 : 1, c.pic.hasPrefix("P") ? 0 : c.pic.hasPrefix("F") ? 1 : 2, c.pic)
+        }
+        return enumerated().sorted { a, b in
+            let x = key(a.element), y = key(b.element)
+            return x == y ? a.offset < b.offset : x < y
+        }.map(\.element)
+    }
+}
+
 // MARK: - Crew history (from the on-device iFlight cache; nothing is sent or exported)
 
 /// One colleague and the flights shared with the user.
@@ -156,7 +169,7 @@ struct FlightCrewCard: View {
     @State private var openID: String?
     var body: some View {
         let duty = IFlightModel.savedDuty(for: flight)
-        let crew = duty?.crew ?? []
+        let crew = (duty?.crew ?? []).byPosition
         if !crew.isEmpty {
             let cache = IFlightModel.loadCache().duties
             let own = CrewHistory.ownID(cache)
