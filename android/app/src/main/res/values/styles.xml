@@ -1,0 +1,6 @@
+<resources>
+    <!-- Launch screen: a plain background like the first screen, no logo or text. -->
+    <style name="Theme.CrewClock" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cc_background</item>
+    </style>
+</resources>
