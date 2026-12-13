@@ -101,6 +101,31 @@ final class AppStore {
         return minutes >= 0 ? (minutes, next) : nil
     }
 
+    /// Hotel of the layover that follows this flight, from the iFlight sync.
+    func hotel(after f: Flight) -> String? {
+        guard let arrival = f.arrival, let lay = layover(after: f), let hotels = IFlightModel.loadCache().hotels else { return nil }
+        let first = Fmt.ymd(arrival, zone: zone(f.to)), last = Fmt.ymd(lay.next.departure, zone: zone(lay.next.from))
+        guard let start = Fmt.date(ymd: first) else { return nil }
+        // Days of the stay first; the portal may file the night of arrival under the day before.
+        var days: [String] = []
+        for offset in 0...14 {
+            let day = Fmt.ymd(start.addingTimeInterval(Double(offset) * 86400), zone: "UTC")
+            if day > last { break }
+            days.append(day)
+        }
+        days.append(Fmt.ymd(start.addingTimeInterval(-86400), zone: "UTC"))
+        return days.lazy.compactMap { hotels["\(f.to)|\($0)"] }.first
+    }
+
+    /// The outstation stay that covers a roster day (yyyy-MM-dd).
+    func stay(on day: String) -> Flight? {
+        let bases = Set(settings.codes(domestic: false) + settings.codes(domestic: true))
+        return sortedFlights.last { f in
+            guard let arrival = f.arrival, !bases.contains(f.to), let lay = layover(after: f) else { return false }
+            return Fmt.ymd(arrival, zone: zone(f.to)) <= day && day <= Fmt.ymd(lay.next.departure, zone: zone(lay.next.from))
+        }
+    }
+
     static func gapText(_ minutes: Int) -> String {
         let days = minutes / 1440, hours = (minutes % 1440) / 60, mins = minutes % 60
         return days > 0 ? LF("%dd %dh %dm", days, hours, mins) : LF("%dh %dm", hours, mins)

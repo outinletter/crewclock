@@ -44,9 +44,28 @@ struct RosterView: View {
                 Section {
                     RosterMonthCard(month: $month).cardRow()
                 }
-                if dayFlights.isEmpty || !dayDuties.isEmpty {
+                // The day of the inbound flight already shows the stay under that flight.
+                let stay = store.stay(on: store.rosterDay).flatMap { f in dayFlights.contains { $0.id == f.id } ? nil : f }
+                if let stay, let lay = store.layover(after: stay) {
+                    Section {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Layover \(stay.to) \(AppStore.gapText(lay.minutes))").foregroundStyle(Color.ccInk)
+                                if let hotel = store.hotel(after: stay) {
+                                    Text(hotel).font(.caption).foregroundStyle(Color.ccMuted)
+                                }
+                            }
+                        } icon: {
+                            Image(systemName: "bed.double").foregroundStyle(Color.ccMint)
+                        }
+                        .plainRow()
+                    }
+                }
+                // A plain "LO" entry says nothing more than the card above.
+                let others = stay == nil ? dayDuties : dayDuties.filter { $0.code != "LO" }
+                if (dayFlights.isEmpty && stay == nil) || !others.isEmpty {
                   Section {
-                    ForEach(dayDuties) { duty in
+                    ForEach(others) { duty in
                         Label {
                             VStack(alignment: .leading) {
                                 Text(duty.category).foregroundStyle(Color.ccInk)
@@ -158,8 +177,15 @@ struct RosterView: View {
                     .font(.footnote).foregroundStyle(Color.ccMuted).plainRow()
             }
             if let lay = store.layover(after: f) {
-                Label("Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)", systemImage: "bed.double")
-                    .font(.footnote).foregroundStyle(Color.ccMint).plainRow()
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)")
+                        if let hotel = store.hotel(after: f) { Text(hotel).foregroundStyle(Color.ccMuted) }
+                    }
+                } icon: {
+                    Image(systemName: "bed.double")
+                }
+                .font(.footnote).foregroundStyle(Color.ccMint).plainRow()
             }
         }
     }

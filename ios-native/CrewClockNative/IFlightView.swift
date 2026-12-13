@@ -74,6 +74,8 @@ struct IFlightCache: Codable {
     var pastMonths: [String]? = nil
     /// Every month downloaded at least once, including ones that came back empty.
     var fetched: [String]? = nil
+    /// Layover hotel names by "station|yyyy-MM-dd" (the portal's day).
+    var hotels: [String: String]? = nil
 }
 
 @MainActor @Observable
@@ -261,6 +263,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         let thisMonth = cal.date(from: cal.dateComponents([.year, .month], from: .now))!
         var duties: [String: IFlightDuty] = [:]
         var ranges: [ClosedRange<Date>] = []
+        var hotels: [String: String] = [:]
         do {
             for offset in offsets {
                 let start = cal.date(byAdding: .month, value: offset, to: thisMonth)!
@@ -273,6 +276,7 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                     "previousPeriodSelector": false, "nextPeriodSelector": false, "sltMode": true,
                 ])
                 ranges.append(start...end)
+                hotels.merge(Self.parseHotels(json, cal)) { a, _ in a }
                 let month = start...end
                 for duty in IFlightDuty.joiningSplitLegs(Self.parseSchedule(json, cal))
                 where duties[duty.id] == nil && (month.contains(duty.day) || duty.arrivalDay.map(month.contains) == true) { duties[duty.id] = duty }
@@ -301,7 +305,11 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             var pastMonths = Set(cache.pastMonths ?? [])
             if missing == 0 { for r in ranges where r.upperBound < today { pastMonths.insert(Self.monthKey(r.lowerBound)) } }
             let fetched = Set(cache.fetched ?? []).union(ranges.map { Self.monthKey($0.lowerBound) })
-            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted(), fetched: fetched.sorted())
+            // Downloaded months replace their hotels; other months keep what was saved.
+            let replaced = Set(ranges.map { Self.monthKey($0.lowerBound) })
+            let keptHotels = (cache.hotels ?? [:]).filter { !replaced.contains(String($0.key.suffix(10).prefix(7))) }
+            cache = IFlightCache(duties: (kept + list).sorted { $0.day < $1.day }, syncedAt: .now, pastMonths: pastMonths.sorted(), fetched: fetched.sorted(),
+                                 hotels: keptHotels.merging(hotels) { _, new in new })
             save()
             await onImport?(list)
             let names = ranges.map { $0.lowerBound.formatted(Date.FormatStyle(timeZone: cal.timeZone).month(.abbreviated).locale(Lang.displayLocale)) }.joined(separator: ", ")
@@ -337,6 +345,23 @@ final class IFlightModel: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                     reportTime: a["reportTime"] as? String ?? "", pairingCode: a["pairingCode"] as? String ?? "",
                     route: a["pairingRoute"] as? String ?? "", aircraft: a["pairingAircraftSubTypes"] as? String ?? "",
                     workType: a["workType"] as? String ?? "", legId: leg, allocationId: alloc))
+            }
+        }
+        return out
+    }
+
+    static func parseHotels(_ json: Any, _ cal: Calendar) -> [String: String] {
+        guard let days = ((json as? [String: Any])?["rcData"] as? [String: Any])?["calendarData"] as? [String: Any] else { return [:] }
+        let input = DateFormatter(), output = DateFormatter()
+        for f in [input, output] { f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = cal; f.timeZone = cal.timeZone }
+        input.dateFormat = "d MMM yyyy"; output.dateFormat = "yyyy-MM-dd"
+        var out: [String: String] = [:]
+        for (key, value) in days {
+            guard let day = input.date(from: key), let acts = (value as? [String: Any])?["activities"] as? [[String: Any]] else { continue }
+            for a in acts {
+                let name = (a["hotelName"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let station = String((a["text"] as? String ?? "").trimmingCharacters(in: .whitespaces).prefix(3))
+                if !name.isEmpty && station.count == 3 { out["\(station)|\(output.string(from: day))"] = name }
             }
         }
         return out
