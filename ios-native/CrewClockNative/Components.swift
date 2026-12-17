@@ -482,7 +482,7 @@ struct HotelLine: View {
         }
         if let item = try? await MKLocalSearch(request: request).start().mapItems.first {
             item.name = hotel
-            item.openInMaps(launchOptions: [MKLaunchOptionsMapSpanKey: NSValue(mkCoordinateSpan: MKCoordinateSpan(latitudeDelta: 0.09, longitudeDelta: 0.09))])
+            item.openInMaps(launchOptions: [MKLaunchOptionsMapSpanKey: NSValue(mkCoordinateSpan: MKCoordinateSpan(latitudeDelta: 0.18, longitudeDelta: 0.18))])
         } else if let url = AppStore.mapsURL(hotel: hotel, near: code) {
             await UIApplication.shared.open(url)
         }
