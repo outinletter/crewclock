@@ -171,7 +171,7 @@ struct RosterView: View {
             }
             .padding(.vertical, 6).plainRow()
             if let gap = store.groundGap(before: f) {
-                Label("Ground time before · \(AppStore.gapText(gap.minutes)) since \(gap.previous.number)", systemImage: "clock")
+                Label("Ground time · \(AppStore.gapText(gap.minutes)) after \(gap.previous.number) arrival", systemImage: "clock")
                     .font(.footnote).foregroundStyle(Color.ccMuted).plainRow()
             }
             if let lay = store.layover(after: f) {

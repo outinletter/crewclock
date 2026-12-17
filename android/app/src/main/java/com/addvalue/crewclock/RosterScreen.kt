@@ -271,7 +271,7 @@ fun RosterScreen(store: AppStore, importer: Importer, modifier: Modifier) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StepBar(store.barNodes(f, now), now, store.silentTimes(f))
                         store.groundGap(f)?.let { (minutes, previous) ->
-                            Text(LF("Ground time before · %@ since %@", Fmt.gap(minutes), previous.number), fontSize = 13.sp, color = c.muted)
+                            Text(LF("Ground time · %@ after %@ arrival", Fmt.gap(minutes), previous.number), fontSize = 13.sp, color = c.muted)
                         }
                         store.layover(f)?.let { (minutes, next) ->
                             Row {

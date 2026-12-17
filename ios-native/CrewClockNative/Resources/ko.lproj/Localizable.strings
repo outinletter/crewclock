@@ -256,7 +256,7 @@
 "Presets · %@" = "프리셋 · %@";
 "%@ · Departure local date" = "%@ · 출발지 현지 날짜";
 "Now %@ · %@" = "현재 %@ · %@";
-"Ground time before · %@ since %@" = "이전 지상 시간 · %@ ( %@ 이후)";
+"Ground time · %@ after %@ arrival" = "지상 대기 · %@ (%@ 도착 후)";
 "Layover %@ · %@ until %@" = "체류 %@ · %@ ( %@ 까지)";
 "Layover %@ %@" = "체류 %@ %@";
 "%@–%@ %@ time" = "%@–%@ %@ 시각";
@@ -273,7 +273,7 @@
 "Alarm timeline: %@" = "알람 타임라인: %@";
 "All time" = "전체 기간";
 "Wake Up" = "기상";
-"Ground time before" = "이전 지상 시간";
+"Ground time" = "지상 대기";
 "DEP %@" = "출발 %@";
 "ARR %@" = "도착 %@";
 "Edit" = "편집";
