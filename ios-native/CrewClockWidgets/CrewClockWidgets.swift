@@ -365,14 +365,16 @@ struct CrewNextAlarmActivity: Widget {
       } compactLeading: {
         appIcon(size: 15, cornerRadius: 3.5)
       } compactTrailing: {
+        // A fixed width wide enough for "HH:mm": the system sizes the compact island from it instead of clipping the text.
         Text(clock).font(.system(size: 11, weight: .medium)).monospacedDigit()
-          .lineLimit(1).minimumScaleFactor(0.6).allowsTightening(true)
+          .lineLimit(1).fixedSize()
+          .frame(width: 36, alignment: .trailing)
       } minimal: {
         appIcon(size: 15, cornerRadius: 3.5)
       }
       .contentMargins(.horizontal, 2, for: .compactLeading)
       .contentMargins(.leading, 2, for: .compactTrailing)
-      .contentMargins(.trailing, 10, for: .compactTrailing)
+      .contentMargins(.trailing, 6, for: .compactTrailing)
       .contentMargins(.all, 8, for: .expanded)
       .widgetURL(URL(string: "crewclock://alarms"))
       .keylineTint(Color(red: 0.65, green: 0.81, blue: 0.96))
