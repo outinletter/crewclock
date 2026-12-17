@@ -2,6 +2,14 @@
 
 package com.addvalue.crewclock
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -262,3 +270,18 @@ fun Tappable(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Compo
         verticalAlignment = Alignment.CenterVertically, content = content)
 
 fun today(): LocalDate = LocalDate.now(ZoneId.systemDefault())
+
+/** Hotel name that opens a map app when tapped. */
+@Composable
+fun HotelLine(hotel: String, code: String) {
+    val context = LocalContext.current
+    val c = LocalCrew.current
+    val query = listOf(hotel, Airports.city(code) ?: code).joinToString(", ")
+    Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = L("Opens in Maps")) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query)))) }
+    }, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Map, null, tint = c.blue, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(hotel, fontSize = 13.sp, color = c.blue)
+    }
+}

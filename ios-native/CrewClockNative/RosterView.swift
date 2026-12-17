@@ -51,9 +51,7 @@ struct RosterView: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Layover \(stay.to) \(AppStore.gapText(lay.minutes))").foregroundStyle(Color.ccInk)
-                                if let hotel = store.hotel(after: stay) {
-                                    Text(hotel).font(.caption).foregroundStyle(Color.ccMuted)
-                                }
+                                if let hotel = store.hotel(after: stay) { HotelLine(hotel: hotel, code: stay.to) }
                             }
                         } icon: {
                             Image(systemName: "bed.double").foregroundStyle(Color.ccMint)
@@ -180,7 +178,7 @@ struct RosterView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)")
-                        if let hotel = store.hotel(after: f) { Text(hotel).foregroundStyle(Color.ccMuted) }
+                        if let hotel = store.hotel(after: f) { HotelLine(hotel: hotel, code: f.to) }
                     }
                 } icon: {
                     Image(systemName: "bed.double")

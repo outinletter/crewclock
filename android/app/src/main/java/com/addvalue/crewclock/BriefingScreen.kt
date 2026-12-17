@@ -219,6 +219,19 @@ fun BriefingScreen(store: AppStore, importer: Importer, modifier: Modifier) {
                     fontSize = 13.sp, color = Orange, modifier = Modifier.padding(8.dp))
             }
         }
+        store.stayContext(flight)?.let { (arriving, minutes, next) ->
+            item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.mint.copy(alpha = 0.12f)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Icon(Icons.Filled.Hotel, null, tint = c.mint, modifier = Modifier.padding(top = 4.dp).size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(LF("Layover %@ · %@ until %@", arriving.to, Fmt.gap(minutes), next.number), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.mint,
+                            modifier = Modifier.padding(vertical = 4.dp))
+                        store.hotel(arriving)?.let { HotelLine(it, arriving.to) }
+                    }
+                }
+            }
+        }
         item { DutyRibbonCard(store.dutyRibbon(flight)) }
         item {
             val zone = store.zone(flight.to)

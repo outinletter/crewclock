@@ -25,6 +25,7 @@ object Lang {
 
     /** Keys that only the Android screens use. */
     private val extra = mapOf(
+        "Opens in Maps" to "지도에서 열기",
         "OK" to "확인", "Import" to "가져오기", "Personal alarms" to "개인 알람", "Timers" to "타이머",
         "Repeating reminders" to "반복 리마인더", "Personal preparation" to "개인 준비",
         "Enter a valid date and 24-hour time." to "올바른 날짜와 24시간 형식의 시간을 입력하세요.",

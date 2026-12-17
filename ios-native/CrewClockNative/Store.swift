@@ -129,6 +129,22 @@ final class AppStore {
         return days.lazy.compactMap { hotels["\(f.to)|\($0)"] }.first
     }
 
+    /// The hotel stay a flight belongs to: the one it leaves from, or else the one after its arrival.
+    func stayContext(for f: Flight) -> (arriving: Flight, minutes: Int, next: Flight)? {
+        if let previous = sortedFlights.last(where: { $0.departure < f.departure }),
+           let lay = layover(after: previous), lay.next.id == f.id {
+            return (previous, lay.minutes, f)
+        }
+        return layover(after: f).map { (f, $0.minutes, $0.next) }
+    }
+
+    /// Apple Maps search for a hotel, opened only when the user taps it.
+    static func mapsURL(hotel: String, near code: String) -> URL? {
+        var c = URLComponents(string: "https://maps.apple.com/")
+        c?.queryItems = [URLQueryItem(name: "q", value: [hotel, AirportCoords.city(code) ?? code].joined(separator: ", "))]
+        return c?.url
+    }
+
     /// The outstation stay that covers a roster day (yyyy-MM-dd).
     func stay(on day: String) -> Flight? {
         return sortedFlights.last { f in

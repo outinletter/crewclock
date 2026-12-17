@@ -54,6 +54,7 @@ struct BriefingView: View {
                 }
                 flightPicker(f).cardRow()
                 hero(f).cardRow()
+                stayCard(f)
                 DutyRibbonView(ribbon: store.dutyRibbon(f)).cardRow()
                 localNow(f).cardRow()
                 FlightCrewCard(flight: f).cardRow()
@@ -210,6 +211,25 @@ struct BriefingView: View {
         if s <= 0 { return L("Departed") }
         let days = Int(s / 86400), hours = Int(s / 3600) % 24, minutes = Int(s / 60) % 60
         return days > 0 ? LF("in %dd %dh", days, hours) : LF("in %dh %dm", hours, minutes)
+    }
+
+    /// The hotel stay before or after this flight, with the hotel opening in Maps.
+    @ViewBuilder private func stayCard(_ f: Flight) -> some View {
+        if let stay = store.stayContext(for: f) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "bed.double").foregroundStyle(Color.ccMint).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Layover \(stay.arriving.to) · \(AppStore.gapText(stay.minutes)) until \(stay.next.number)")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccMint)
+                        .padding(.vertical, 4)
+                    if let hotel = store.hotel(after: stay.arriving) { HotelLine(hotel: hotel, code: stay.arriving.to) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(Color.ccMint.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .cardRow()
+        }
     }
 
     private func localNow(_ f: Flight) -> some View {

@@ -102,6 +102,14 @@ class AppStore private constructor(private val context: Context) {
         return days.firstNotNullOfOrNull { hotels["${f.to}|$it"] }
     }
 
+    /** The hotel stay a flight belongs to: the one it leaves from, or else the one after its arrival. */
+    fun stayContext(f: Flight): Triple<Flight, Int, Flight>? {
+        val previous = flights.lastOrNull { it.departure < f.departure }
+        val before = previous?.let { layover(it) }
+        if (previous != null && before != null && before.second.id == f.id) return Triple(previous, before.first, f)
+        return layover(f)?.let { Triple(f, it.first, it.second) }
+    }
+
     /** The outstation stay that covers a roster day. */
     fun stay(day: String) = flights.lastOrNull { f ->
         val arrival = f.arrival

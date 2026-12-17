@@ -447,3 +447,23 @@ struct FlightEditorSheet: View {
         }
     }
 }
+
+/// Hotel name that opens Apple Maps when tapped.
+struct HotelLine: View {
+    let hotel: String
+    let code: String
+
+    var body: some View {
+        if let url = AppStore.mapsURL(hotel: hotel, near: code) {
+            Link(destination: url) {
+                Label(hotel, systemImage: "map")
+                    .font(.caption).foregroundStyle(Color.ccBlue)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityHint(L("Opens in Maps"))
+        } else {
+            Text(hotel).font(.caption).foregroundStyle(Color.ccMuted)
+        }
+    }
+}

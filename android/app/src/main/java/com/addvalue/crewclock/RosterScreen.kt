@@ -207,7 +207,12 @@ fun RosterScreen(store: AppStore, importer: Importer, modifier: Modifier) {
         item { MonthCard(store, month) { month = it } }
         stay?.let { s ->
             store.layover(s)?.let { lay ->
-                item { CrewCard { InfoRow(Icons.Filled.Hotel, c.mint, LF("Layover %@ %@", s.to, Fmt.gap(lay.first)), store.hotel(s)) } }
+                item {
+                    CrewCard {
+                        InfoRow(Icons.Filled.Hotel, c.mint, LF("Layover %@ %@", s.to, Fmt.gap(lay.first)), null)
+                        store.hotel(s)?.let { HotelLine(it, s.to) }
+                    }
+                }
             }
         }
         if ((dayFlights.isEmpty() && stay == null) || duties.isNotEmpty()) item {
@@ -274,7 +279,7 @@ fun RosterScreen(store: AppStore, importer: Importer, modifier: Modifier) {
                                 Spacer(Modifier.width(8.dp))
                                 Column {
                                     Text(LF("Layover %@ · %@ until %@", f.to, Fmt.gap(minutes), next.number), fontSize = 13.sp, color = c.mint)
-                                    store.hotel(f)?.let { Text(it, fontSize = 13.sp, color = c.muted) }
+                                    store.hotel(f)?.let { HotelLine(it, f.to) }
                                 }
                             }
                         }
