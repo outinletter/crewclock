@@ -278,7 +278,7 @@ fun HotelLine(hotel: String, code: String) {
     val c = LocalCrew.current
     val query = listOf(hotel, Airports.city(code) ?: code).joinToString(", ")
     Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = L("Opens in Maps")) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query)))) }
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + (Airports.point(code)?.let { "${it.first},${it.second}" } ?: "0,0") + "?q=" + Uri.encode(query)))) }
     }, verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Map, null, tint = c.blue, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))

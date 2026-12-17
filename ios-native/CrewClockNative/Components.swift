@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 
 extension View {
     /// A full-width card inside an inset-grouped list.
@@ -448,22 +449,42 @@ struct FlightEditorSheet: View {
     }
 }
 
-/// Hotel name that opens Apple Maps when tapped.
+/// Hotel name that opens Apple Maps centred on the hotel when tapped.
 struct HotelLine: View {
     let hotel: String
     let code: String
+    @State private var opening = false
 
     var body: some View {
-        if let url = AppStore.mapsURL(hotel: hotel, near: code) {
-            Link(destination: url) {
-                Label(hotel, systemImage: "map")
-                    .font(.footnote).foregroundStyle(Color.ccBlue)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityHint(L("Opens in Maps"))
-        } else {
-            Text(hotel).font(.footnote).foregroundStyle(Color.ccMuted)
+        Button {
+            Task { await open() }
+        } label: {
+            Label(hotel, systemImage: opening ? "ellipsis" : "map")
+                .font(.footnote).foregroundStyle(Color.ccBlue)
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(opening)
+        .accessibilityHint(L("Opens in Maps"))
+    }
+
+    /// Looks the hotel up near its airport so the pin, not a search list, opens centred on the map.
+    private func open() async {
+        opening = true
+        defer { opening = false }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = [hotel, AirportCoords.city(code) ?? code].joined(separator: " ")
+        request.resultTypes = .pointOfInterest
+        if let p = AirportCoords.point(code) {
+            request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon),
+                                                span: MKCoordinateSpan(latitudeDelta: 0.8, longitudeDelta: 0.8))
+        }
+        if let item = try? await MKLocalSearch(request: request).start().mapItems.first {
+            item.name = hotel
+            item.openInMaps(launchOptions: [MKLaunchOptionsMapSpanKey: NSValue(mkCoordinateSpan: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))])
+        } else if let url = AppStore.mapsURL(hotel: hotel, near: code) {
+            await UIApplication.shared.open(url)
         }
     }
 }
