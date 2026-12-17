@@ -372,7 +372,7 @@ struct CrewNextAlarmActivity: Widget {
       }
       .contentMargins(.horizontal, 2, for: .compactLeading)
       .contentMargins(.leading, 2, for: .compactTrailing)
-      .contentMargins(.trailing, 0, for: .compactTrailing)
+      .contentMargins(.trailing, 10, for: .compactTrailing)
       .contentMargins(.all, 8, for: .expanded)
       .widgetURL(URL(string: "crewclock://alarms"))
       .keylineTint(Color(red: 0.65, green: 0.81, blue: 0.96))
