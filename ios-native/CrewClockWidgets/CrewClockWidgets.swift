@@ -380,7 +380,8 @@ struct CrewNextAlarmActivity: Widget {
       } minimal: {
         islandGlyph(size: 15)
       }
-      .contentMargins(.horizontal, 2, for: .compactLeading)
+      .contentMargins(.leading, 8, for: .compactLeading)
+      .contentMargins(.trailing, 2, for: .compactLeading)
       .contentMargins(.leading, 2, for: .compactTrailing)
       .contentMargins(.trailing, 6, for: .compactTrailing)
       .contentMargins(.all, 8, for: .expanded)
