@@ -79,7 +79,15 @@ class AppStore private constructor(private val context: Context) {
         if (f.to in settings.codes(false) + settings.codes(true)) return null
         val next = flights.firstOrNull { it.departure > f.departure } ?: return null
         val minutes = ((next.departure - arrival) / MINUTE).toInt()
-        return if (next.from == f.to && minutes >= 0) minutes to next else null
+        return if (next.from == f.to && minutes >= MIN_LAYOVER) minutes to next else null
+    }
+
+    /** Calendar days between departure and arrival in the shown time (the "+1" next to the arrival time). */
+    fun arrivalDays(f: Flight): Int {
+        val arrival = f.arrival ?: return 0
+        val dep = Fmt.date(Fmt.ymd(f.departure, shown(f.from))) ?: return 0
+        val arr = Fmt.date(Fmt.ymd(arrival, shown(f.to))) ?: return 0
+        return java.time.temporal.ChronoUnit.DAYS.between(dep, arr).toInt()
     }
 
     fun hotel(f: Flight): String? {
@@ -554,6 +562,8 @@ class AppStore private constructor(private val context: Context) {
         const val MINUTE = 60_000L
         const val HOUR = 3_600_000L
         const val DAY = 86_400_000L
+        /** Shorter waits at an outstation are a turnaround, not a hotel layover. */
+        const val MIN_LAYOVER = 360
         @Volatile private var instance: AppStore? = null
 
         fun get(context: Context): AppStore = instance ?: synchronized(this) {

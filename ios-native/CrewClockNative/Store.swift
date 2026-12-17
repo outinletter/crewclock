@@ -92,6 +92,9 @@ final class AppStore {
         return minutes >= 0 ? (minutes, previous) : nil
     }
 
+    /// Shorter waits at an outstation are a turnaround, not a hotel layover.
+    static let minLayoverMinutes = 360
+
     /// Layover at the destination until the next flight leaves from there.
     func layover(after f: Flight) -> (minutes: Int, next: Flight)? {
         guard let arrival = f.arrival,
@@ -99,7 +102,15 @@ final class AppStore {
               let next = sortedFlights.first(where: { $0.departure > f.departure }),
               next.from == f.to else { return nil }
         let minutes = Int(next.departure.timeIntervalSince(arrival) / 60)
-        return minutes >= 0 ? (minutes, next) : nil
+        return minutes >= Self.minLayoverMinutes ? (minutes, next) : nil
+    }
+
+    /// Calendar days between departure and arrival in the shown time (the "+1" next to the arrival time).
+    func arrivalDays(_ f: Flight) -> Int {
+        guard let arrival = f.arrival,
+              let dep = Fmt.date(ymd: Fmt.ymd(f.departure, zone: shown(f.from))),
+              let arr = Fmt.date(ymd: Fmt.ymd(arrival, zone: shown(f.to))) else { return 0 }
+        return Int((arr.timeIntervalSince(dep) / 86400).rounded())
     }
 
     /// Hotel of the layover that follows this flight, from the iFlight sync.

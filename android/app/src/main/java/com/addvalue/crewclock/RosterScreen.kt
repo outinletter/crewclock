@@ -236,7 +236,10 @@ fun RosterScreen(store: AppStore, importer: Importer, modifier: Modifier) {
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("${f.number} · ${f.from} → ${f.to}", fontWeight = FontWeight.Bold, color = c.ink)
                             val dep = "${f.from} ${Fmt.time(f.departure, store.shown(f.from))}"
-                            Text(dep + (f.arrival?.let { " → ${f.to} ${Fmt.time(it, store.shown(f.to))}" } ?: "") + " (${store.suffix})", fontSize = 12.sp, color = c.muted)
+                            Text(dep + (f.arrival?.let {
+                                val days = store.arrivalDays(f)
+                                " → ${f.to} ${Fmt.time(it, store.shown(f.to))}" + if (days == 0) "" else if (days > 0) " +$days" else " $days"
+                            } ?: "") + " (${store.suffix})", fontSize = 12.sp, color = c.muted)
                             // Base-station times, only where they differ from the airport's local time.
                             if (!store.settings.displayUTC) {
                                 fun differs(airport: String, at: Long) = Fmt.time(at, store.homeZone) != Fmt.time(at, store.zone(airport))

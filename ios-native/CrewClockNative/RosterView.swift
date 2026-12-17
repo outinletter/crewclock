@@ -208,7 +208,9 @@ struct RosterView: View {
     private func flightTimes(_ f: Flight) -> String {
         let dep = "\(f.from) \(Fmt.time(f.departure, zone: store.shown(f.from)))"
         guard let arrival = f.arrival else { return dep + " (\(store.suffix))" }
-        return dep + " → \(f.to) \(Fmt.time(arrival, zone: store.shown(f.to))) (\(store.suffix))"
+        let days = store.arrivalDays(f)
+        let next = days == 0 ? "" : days > 0 ? " +\(days)" : " \(days)"
+        return dep + " → \(f.to) \(Fmt.time(arrival, zone: store.shown(f.to)))\(next) (\(store.suffix))"
     }
 
 }
