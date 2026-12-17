@@ -539,12 +539,12 @@ class AppStore private constructor(private val context: Context) {
                 if (!Regex("^[A-Z0-9]{2}\\d{1,4}[A-Z]?$").matches(number)) continue
                 val fromZone = zone(leg.from) ?: continue
                 val toZone = zone(leg.to) ?: continue
-                // The portal's day is the Seoul date of the departure; the local date can be one day earlier.
+                // The portal lists a flight on its local departure date at the departure airport.
                 val dep = if (leg.departs != null) {
-                    (-1L..1L).mapNotNull { localInstant(d.day, leg.departs, fromZone, it) }.firstOrNull { seoulDay(it) == d.day } ?: localInstant(d.day, leg.departs, fromZone)
+                    localInstant(d.day, leg.departs, fromZone)
                 } else {
                     // Return sectors list only the arrival time: take the departure already in the roster.
-                    state.flights.firstOrNull { it.number == number && it.from == leg.from && it.to == leg.to && seoulDay(it.departure) == d.day }?.departure
+                    state.flights.firstOrNull { it.number == number && it.from == leg.from && it.to == leg.to && Fmt.ymd(it.departure, fromZone) == d.day }?.departure
                 } ?: continue
                 val arrival = leg.arrives?.let { a -> (-1L..2L).mapNotNull { localInstant(d.day, a, toZone, it) }.filter { it - dep >= 30 * MINUTE }.minOrNull() }
                 var p = Flight("$number|${leg.from}|${dep / 1000}", number, leg.from, leg.to, dep, arrival)
@@ -563,7 +563,14 @@ class AppStore private constructor(private val context: Context) {
         }
         iflightRevision++
         if (parsed.isEmpty() && days.isEmpty()) return
-        run { importFlights(parsed, days.ifEmpty { null }) }
+        run {
+            importFlights(parsed, days.ifEmpty { null })
+            // A copy of a listed flight saved on another date (an older import or sync) is outdated: the portal is current.
+            state.flights.filter { old ->
+                val gaps = parsed.filter { it.number == old.number && it.from == old.from && it.to == old.to }.map { kotlin.math.abs(it.departure - old.departure) }
+                gaps.isNotEmpty() && gaps.none { it < MINUTE } && gaps.any { it <= 36 * HOUR }
+            }.forEach { deleteFlight(it) }
+        }
     }
 
     companion object {

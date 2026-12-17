@@ -763,18 +763,14 @@ extension AppStore {
                 guard number.rxTest("^[A-Z0-9]{2}\\d{1,4}[A-Z]?$"),
                       let m = d.text.rxFirst(#"([A-Z]{3})\s+(?:(\d{1,2}):(\d{2}))?\s*-\s*([A-Z]{3})(?:\s+(\d{1,2}):(\d{2}))?"#),
                       let from = m[1], let to = m[4], let fromZone = zone(from), zone(to) != nil else { continue }
-                func seoulKey(_ date: Date) -> String {
-                    let k = seoul.dateComponents([.year, .month, .day], from: date)
-                    return String(format: "%04d-%02d-%02d", k.year ?? 0, k.month ?? 0, k.day ?? 0)
-                }
-                // The portal's day is the Seoul date of the departure; the local date can be one day earlier.
+                // The portal lists a flight on its local departure date at the departure airport
+                // (checked against every saved flight pair: layovers come out right only with this date).
                 var dep: Date?
                 if let h = m[2].flatMap(Int.init), let mi = m[3].flatMap(Int.init) {
-                    let options = (-1...1).compactMap { Self.localDate(key, h, mi, zone: fromZone, dayOffset: $0) }
-                    dep = options.first { seoulKey($0) == key } ?? Self.localDate(key, h, mi, zone: fromZone)
+                    dep = Self.localDate(key, h, mi, zone: fromZone)
                 } else {
                     // Return sectors list only the arrival time: take the departure from the roster flight already stored.
-                    dep = flights.first { $0.number == number && $0.from == from && $0.to == to && seoulKey($0.departure) == key }?.departure
+                    dep = flights.first { $0.number == number && $0.from == from && $0.to == to && Fmt.ymd($0.departure, zone: fromZone) == key }?.departure
                 }
                 guard let dep else { continue }
                 var arrival: Date?
@@ -791,6 +787,13 @@ extension AppStore {
             }
         }
         guard !parsed.isEmpty || !duties.isEmpty else { return }
-        do { try await importFlights(parsed, duties: duties.isEmpty ? nil : duties) } catch { notice = error.localizedDescription }
+        do { try await importFlights(parsed, duties: duties.isEmpty ? nil : duties) } catch { notice = error.localizedDescription; return }
+        // A copy of a listed flight saved on another date (an older import or sync) is outdated: the portal is current.
+        let stale = flights.filter { old in
+            let same = parsed.filter { $0.number == old.number && $0.from == old.from && $0.to == old.to }
+            let gaps = same.map { abs($0.departure.timeIntervalSince(old.departure)) }
+            return !gaps.isEmpty && !gaps.contains { $0 < 60 } && gaps.contains { $0 <= 36 * 3600 }
+        }
+        for old in stale { try? await deleteFlight(old) }
     }
 }
