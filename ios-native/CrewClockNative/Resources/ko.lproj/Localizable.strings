@@ -257,7 +257,7 @@
 "%@ · Departure local date" = "%@ · 출발지 현지 날짜";
 "Now %@ · %@" = "현재 %@ · %@";
 "Ground time · %@ after %@ arrival" = "지상 대기 · %@ (%@ 도착 후)";
-"Layover %@ · %@ until %@" = "체류 %@ · %@ ( %@ 까지)";
+"Layover %@ · %@ until %@" = "체류 %@ · %@ (%@ 까지)";
 "Layover %@ %@" = "체류 %@ %@";
 "%@–%@ %@ time" = "%@–%@ %@ 시각";
 "Due now" = "지금 울림";

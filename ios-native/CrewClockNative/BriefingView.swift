@@ -216,17 +216,9 @@ struct BriefingView: View {
     /// The hotel stay before or after this flight, with the hotel opening in Maps.
     @ViewBuilder private func stayCard(_ f: Flight) -> some View {
         if let stay = store.stayContext(for: f) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "bed.double").foregroundStyle(Color.ccMint).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Layover \(stay.arriving.to) · \(AppStore.gapText(stay.minutes)) until \(stay.next.number)")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.ccMint)
-                        .padding(.vertical, 4)
-                    if let hotel = store.hotel(after: stay.arriving) { HotelLine(hotel: hotel, code: stay.arriving.to) }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            StayRow(title: "Layover \(stay.arriving.to) · \(AppStore.gapText(stay.minutes)) until \(stay.next.number)",
+                    hotel: store.hotel(after: stay.arriving), code: stay.arriving.to)
+            .padding(.horizontal, 16).padding(.vertical, 12)
             .background(Color.ccMint.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .cardRow()
         }

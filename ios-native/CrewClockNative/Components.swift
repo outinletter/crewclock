@@ -457,13 +457,34 @@ struct HotelLine: View {
         if let url = AppStore.mapsURL(hotel: hotel, near: code) {
             Link(destination: url) {
                 Label(hotel, systemImage: "map")
-                    .font(.caption).foregroundStyle(Color.ccBlue)
+                    .font(.footnote).foregroundStyle(Color.ccBlue)
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .accessibilityHint(L("Opens in Maps"))
         } else {
-            Text(hotel).font(.caption).foregroundStyle(Color.ccMuted)
+            Text(hotel).font(.footnote).foregroundStyle(Color.ccMuted)
         }
+    }
+}
+
+/// A hotel stay: bed icon aligned with the first line, stay length, and the hotel opening in Maps.
+struct StayRow: View {
+    let title: LocalizedStringKey
+    let hotel: String?
+    let code: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: "bed.double").foregroundStyle(Color.ccMint).frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Color.ccMint)
+                    .padding(.vertical, hotel == nil ? 0 : 2)
+                if let hotel { HotelLine(hotel: hotel, code: code) }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .contain)
     }
 }

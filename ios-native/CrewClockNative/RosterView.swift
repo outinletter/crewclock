@@ -48,15 +48,8 @@ struct RosterView: View {
                 let stay = store.stay(on: store.rosterDay).flatMap { f in dayFlights.contains { $0.id == f.id } ? nil : f }
                 if let stay, let lay = store.layover(after: stay) {
                     Section {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Layover \(stay.to) \(AppStore.gapText(lay.minutes))").foregroundStyle(Color.ccInk)
-                                if let hotel = store.hotel(after: stay) { HotelLine(hotel: hotel, code: stay.to) }
-                            }
-                        } icon: {
-                            Image(systemName: "bed.double").foregroundStyle(Color.ccMint)
-                        }
-                        .plainRow()
+                        StayRow(title: "Layover \(stay.to) \(AppStore.gapText(lay.minutes))", hotel: store.hotel(after: stay), code: stay.to)
+                            .plainRow()
                     }
                 }
                 // A plain "LO" entry says nothing more than the card above.
@@ -175,15 +168,8 @@ struct RosterView: View {
                     .font(.footnote).foregroundStyle(Color.ccMuted).plainRow()
             }
             if let lay = store.layover(after: f) {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)")
-                        if let hotel = store.hotel(after: f) { HotelLine(hotel: hotel, code: f.to) }
-                    }
-                } icon: {
-                    Image(systemName: "bed.double")
-                }
-                .font(.footnote).foregroundStyle(Color.ccMint).plainRow()
+                StayRow(title: "Layover \(f.to) · \(AppStore.gapText(lay.minutes)) until \(lay.next.number)", hotel: store.hotel(after: f), code: f.to)
+                    .plainRow()
             }
         }
     }
