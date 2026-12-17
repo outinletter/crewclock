@@ -315,6 +315,14 @@ struct CrewFlightLiveView: View {
 }
 
 struct CrewNextAlarmActivity: Widget {
+  /// Light-blue airplane for the black Dynamic Island, where the navy app icon disappears.
+  private func islandGlyph(size: CGFloat) -> some View {
+    Image(systemName: "airplane")
+      .font(.system(size: size, weight: .semibold))
+      .foregroundStyle(Color(red: 0.65, green: 0.81, blue: 0.96))
+      .accessibilityHidden(true)
+  }
+
   private func appIcon(size: CGFloat, cornerRadius: CGFloat) -> some View {
     Image("WidgetAppIcon")
       .resizable()
@@ -344,7 +352,7 @@ struct CrewNextAlarmActivity: Widget {
         : CrewSurfaceAlarm.format(context.state.date, zone: context.state.zone, pattern: "HH:mm")
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          appIcon(size: 22, cornerRadius: 5)
+          islandGlyph(size: 20)
         }
         DynamicIslandExpandedRegion(.trailing) { Text(clock).font(.system(size: 13, weight: .semibold)).monospacedDigit() }
         DynamicIslandExpandedRegion(.center) {
@@ -363,14 +371,14 @@ struct CrewNextAlarmActivity: Widget {
           }
         }
       } compactLeading: {
-        appIcon(size: 15, cornerRadius: 3.5)
+        islandGlyph(size: 15)
       } compactTrailing: {
         // A fixed width wide enough for "HH:mm": the system sizes the compact island from it instead of clipping the text.
         Text(clock).font(.system(size: 11, weight: .medium)).monospacedDigit()
           .lineLimit(1).fixedSize()
           .frame(width: 36, alignment: .trailing)
       } minimal: {
-        appIcon(size: 15, cornerRadius: 3.5)
+        islandGlyph(size: 15)
       }
       .contentMargins(.horizontal, 2, for: .compactLeading)
       .contentMargins(.leading, 2, for: .compactTrailing)
