@@ -366,11 +366,13 @@ struct CrewNextAlarmActivity: Widget {
         appIcon(size: 15, cornerRadius: 3.5)
       } compactTrailing: {
         Text(clock).font(.system(size: 11, weight: .medium)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.6).allowsTightening(true)
       } minimal: {
         appIcon(size: 15, cornerRadius: 3.5)
       }
       .contentMargins(.horizontal, 2, for: .compactLeading)
-      .contentMargins(.horizontal, 2, for: .compactTrailing)
+      .contentMargins(.leading, 2, for: .compactTrailing)
+      .contentMargins(.trailing, 0, for: .compactTrailing)
       .contentMargins(.all, 8, for: .expanded)
       .widgetURL(URL(string: "crewclock://alarms"))
       .keylineTint(Color(red: 0.65, green: 0.81, blue: 0.96))
