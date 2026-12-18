@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +14,20 @@ android {
         applicationId = "com.addvalue.crewclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.11"
+        versionCode = 7
+        versionName = "1.0.12"
+    }
+    // Upload key lives outside the repo: ~/.android/crewclock-signing.properties (storeFile, storePassword, keyAlias, keyPassword).
+    val signingFile = File(System.getProperty("user.home"), ".android/crewclock-signing.properties")
+    if (signingFile.exists()) {
+        val sp = Properties().apply { signingFile.inputStream().use { load(it) } }
+        signingConfigs.create("upload") {
+            storeFile = File(sp.getProperty("storeFile"))
+            storePassword = sp.getProperty("storePassword")
+            keyAlias = sp.getProperty("keyAlias")
+            keyPassword = sp.getProperty("keyPassword")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("upload")
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
