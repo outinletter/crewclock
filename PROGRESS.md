@@ -28,6 +28,7 @@
 - `CrewClockWatch/`는 앱 타깃 미연결(이 Mac의 Xcode가 27.3 기기를 지원하지 않아 TestFlight로만 확인). Settings는 5번째 탭(탭 값: 0 Briefing, 1 Roster, 2 Alarms, 4 Settings), iFlight는 Settings 안 항목.
 
 ## 최근 변경
+- 2026-12-19 — Android 1.0.12(versionCode 7)·외부 서명 설정 추가. Play Console CrewClock(앱 ID 4974785580093763476, 비공개 Alpha, 최신 코드 6) 확인 / 남음: 업로드 키(~/.android/crewclock-signing.properties) 확보 후 서명 AAB 업로드·테스터 배포
 - 2026-12-17 — 1.0.12(151) 업로드·재제출(영어 이름·스크린샷 교체), 호텔·체류 카드, iFlight 날짜 판정 수정, 아일랜드 시각 수정, 한국어 스토어 스크린샷 8장(`app-store/screenshots-ko-1.0.12`, 미커밋)
 
 ## 이전 이력 요약
